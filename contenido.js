@@ -1,8 +1,12 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.2";
+const VERSION = "1.3";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.3", [
+    "⚙️ Ahora puedes cambiar las categorías: en Ajustes → Categorías, edita los tipos de zapato, los usos y las temporadas.",
+    "✏️ Cambia nombres, ordénalos, quita los que no uses o añade los tuyos, con «Deshacer» si te equivocas."
+  ]],
   ["1.2", [
     "🧭 Nuevo dato «Uso» en cada par: salir, casa, trabajar, vestir, deporte, campo, playa o lluvia y frío.",
     "🔎 Filtra la lista por uso y búscala también escribiendo el uso."

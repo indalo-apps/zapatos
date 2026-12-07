@@ -158,3 +158,12 @@ nav.tabs button{font-size:.7rem;font-weight:600;line-height:1.2;font-family:inhe
 details.mas{margin:14px 0 0;border:1px solid var(--line);border-radius:12px;padding:0 12px 12px;background:var(--card)}
 details.mas summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:.92rem}
 details.mas label:first-of-type{margin-top:4px}
+
+.catlist{list-style:none;margin:8px 0 12px;padding:0}
+.catlist li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.catlist input{flex:1 1 100%;min-width:0;margin:0}
+.catlist .cn{flex:1 1 auto;color:var(--muted);font-size:.85rem}
+.catlist .cfijo{margin:0;flex:0 0 auto}
+.mini{flex:0 0 auto;min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:700 1rem/1 inherit;font-family:inherit;cursor:pointer}
+.mini:disabled{opacity:.35}
+.mini.danger{color:var(--danger)}

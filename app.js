@@ -16,9 +16,21 @@ const tempOK=k=>TEMPORADAS.some(t=>t[0]===k)?k:"";
 const tempNombre=k=>(TEMPORADAS.find(t=>t[0]===k)||["",""])[1];
 const tipoNombre=k=>(TIPOS.find(t=>t[0]===k)||TIPOS[TIPOS.length-1])[1];
 const blank=()=>({schema:SCHEMA,places:[],shoes:[]});
+// Categorías editables: TIPOS, USOS y TEMPORADAS son listas vivas; BASE guarda las de fábrica
+const BASE={kind:TIPOS.map(t=>t.slice()),use:USOS.map(t=>t.slice()),season:TEMPORADAS.map(t=>t.slice())};
+function limpiaLista(v,base,esTipo){
+  const l=[];
+  if(Array.isArray(v)){const vistos=new Set();v.forEach(t=>{if(!Array.isArray(t))return;const id=idOK(t[0]),n=str(t[1]).trim().slice(0,40);if(id&&n&&!vistos.has(id)){vistos.add(id);l.push([id,n])}})}
+  else base.forEach(t=>l.push(t.slice()));
+  if(esTipo){const i=l.findIndex(t=>t[0]==="otro"),o=i>=0?l.splice(i,1)[0]:["otro","Otro"];l.push(o)}
+  return l;
+}
+function aplicaCats(c){const k=isObj(c)?c:{};[[TIPOS,"kind",true],[USOS,"use",false],[TEMPORADAS,"season",false]].forEach(([L,key,tipo])=>{const n=limpiaLista(k[key],BASE[key],tipo);L.length=0;L.push(...n)})}
+const copiaCats=()=>({kind:TIPOS.map(t=>t.slice()),use:USOS.map(t=>t.slice()),season:TEMPORADAS.map(t=>t.slice())});
 // Valida cualquier copia o dato guardado: ids únicos, textos recortados, sitios que existen
 function normalize(o){
-  const b=blank();if(!isObj(o))return b;
+  aplicaCats(isObj(o)?o.cats:null);
+  const b=blank();b.cats=copiaCats();if(!isObj(o))return b;
   const pid=new Set();
   b.places=arr(o.places).filter(isObj).map(p=>({id:idOK(p.id)||uid(),name:str(p.name).trim().slice(0,60)})).filter(p=>p.name&&!pid.has(p.id)&&pid.add(p.id));
   const sid=new Set();
@@ -48,10 +60,11 @@ const nombreSitio=id=>{const p=sitio(id);return p?p.name:"Sin sitio"};
 const parDe=id=>S.shoes.find(s=>s.id===id);
 const delSitio=id=>S.shoes.filter(s=>s.place===id);
 function foto(s){return FOTOS[s.id]||""}
+let recargaHoja=null;
 // Deshacer: guarda una foto del estado antes de la acción y la restaura si se toca «Deshacer»
 function conDeshacer(msg,fn){
-  const antes=JSON.stringify(S);fn();save();render();
-  toast(msg,{label:"Deshacer",fn:()=>{S=normalize(JSON.parse(antes));save();render();toast("Deshecho")}});
+  const antes=JSON.stringify(S);fn();save();render();if(recargaHoja)recargaHoja();
+  toast(msg,{label:"Deshacer",fn:()=>{S=normalize(JSON.parse(antes));save();render();if(recargaHoja)recargaHoja();toast("Deshecho")}});
 }
 function toast(msg,act){const t=$("#toast");t.textContent=msg;t.classList.remove("act");
   if(act){const b=document.createElement("button");b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{t.classList.remove("on");act.fn()});t.append(b);t.classList.add("act")}
@@ -198,6 +211,9 @@ function vistaAjustes(){
   <div class="seg" role="group" aria-labelledby="fs-l">${FS.map(f=>`<button data-fsz="${f[0]}" aria-pressed="${PREF.fs===f[0]}">${f[1]}</button>`).join("")}</div>
   <p class="hint" id="th-l" style="margin-top:14px">Tema</p>
   <div class="seg" role="group" aria-labelledby="th-l">${THEMES.map(t=>`<button data-theme-set="${t[0]}" aria-pressed="${PREF.theme===t[0]}">${t[1]}</button>`).join("")}</div>
+  <h2>Categorías</h2>
+  <p class="hint">Cambia a tu gusto los tipos de zapato, los usos y las temporadas: nombres, orden, quitar o añadir.</p>
+  <div class="acciones"><button class="btn" data-cat="kind">👞 Tipos</button><button class="btn" data-cat="use">🧭 Usos</button><button class="btn" data-cat="season">☀️ Temporadas</button></div>
   <h2>Instalar en el móvil</h2>
   <p class="hint">${isStandalone()?"✓ Ya la estás usando como app instalada.":"Tenla en la pantalla de inicio, como una app."}</p>
   ${isStandalone()?"":`<button class="btn" id="set-install">📲 Cómo añadirla a la pantalla de inicio</button>`}
@@ -219,7 +235,13 @@ function vistaAjustes(){
   <button class="btn danger" id="wipe">Borrar todos los datos de este móvil</button>
   </div>`;
 }
+function limpiaFiltros(){
+  if(ui.fk!=="*"&&!TIPOS.some(t=>t[0]===ui.fk))ui.fk="*";
+  if(ui.fu!=="*"&&!USOS.some(t=>t[0]===ui.fu))ui.fu="*";
+  if(ui.ft!=="*"&&!TEMPORADAS.some(t=>t[0]===ui.ft))ui.ft="*";
+}
 function render(foco){
+  limpiaFiltros();
   const a=$("#app");
   a.innerHTML=ui.tab==="sitios"?vistaSitios():ui.tab==="ajustes"?vistaAjustes():vistaZapatos();
   renderTabs();renderFab();
@@ -237,7 +259,7 @@ function openSheet(title,body,foot){
     <div class="sheet-foot">${foot||`<button class="btn primary block" data-close="1">Entendido</button>`}</div></div></div>`;
   s.hidden=false;setTimeout(()=>{const b=s.querySelector("[data-first]")||s.querySelector(".xbtn");b&&b.focus()},30);
 }
-function closeSheet(){ED=null;const s=$("#sheet");s.hidden=true;s.innerHTML="";if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
+function closeSheet(){ED=null;CATK=null;recargaHoja=null;const s=$("#sheet");s.hidden=true;s.innerHTML="";if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
 
 /* ----- Detalle de un par ----- */
 function verPar(id){
@@ -354,10 +376,59 @@ function quitarSitio(id){
   conDeshacer(`«${p.name}» quitado`,()=>{S.shoes.forEach(s=>{if(s.place===id)s.place=""});S.places=S.places.filter(x=>x.id!==id);if(ui.fp===id)ui.fp="*"});
 }
 
+/* ----- Categorías (tipos, usos, temporadas) ----- */
+const CATI={kind:{t:"Tipos de zapato",f:"kind",u:"el tipo",d:"«Otro»",ej:"Ej.: Mocasín de verano"},use:{t:"Usos",f:"use",u:"el uso",d:"«Sin indicar»",ej:"Ej.: Para viajar"},season:{t:"Temporadas",f:"season",u:"la temporada",d:"«Sin indicar»",ej:"Ej.: Entretiempo"}};
+let CATK=null;
+const nuevoIdCat=()=>"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function editaCats(k,foco){
+  const I=CATI[k],L=S.cats[k];CATK=k;
+  const ult=L.length-1-(k==="kind"?1:0);
+  openSheet(I.t,`<p class="hint">Cambia el nombre, ordénalos, quita los que no uses o añade los tuyos. Si quitas ${I.u}, los pares que lo tenían pasan a ${I.d}.</p>
+    <ul class="catlist">${L.map((t,i)=>{const n=S.shoes.filter(s=>s[I.f]===t[0]).length,fijo=k==="kind"&&t[0]==="otro";
+      return `<li><label class="sr" for="c-${t[0]}">Nombre (${pares(n)})</label><input id="c-${t[0]}" data-cid="${t[0]}" type="text" maxlength="40" autocomplete="off" value="${esc(t[1])}"><span class="cn" aria-hidden="true">${pares(n)}</span>${fijo?`<span class="cfijo hint">Siempre está</span>`:`<button class="mini" data-cup="${t[0]}" aria-label="Subir «${esc(t[1])}»" ${i===0?"disabled":""}>↑</button><button class="mini" data-cdn="${t[0]}" aria-label="Bajar «${esc(t[1])}»" ${i>=ult?"disabled":""}>↓</button><button class="mini danger" data-cdel="${t[0]}" aria-label="Quitar «${esc(t[1])}»">✕</button>`}</li>`}).join("")}</ul>
+    ${L.length?"":`<p class="nada">No hay ninguno. Añade el primero.</p>`}
+    <label for="c-new">Añadir ${I.u}</label><div class="acciones"><input id="c-new" type="text" maxlength="40" autocomplete="off" placeholder="${I.ej}" style="flex:1;min-width:0"><button class="btn" id="c-add" style="flex:0 0 auto">Añadir</button></div>
+    <p style="margin-top:14px"><button class="btn" id="c-reset">Volver a la lista de fábrica</button></p>`,
+    `<button class="btn primary block" data-close="1">Listo</button>`);
+  recargaHoja=()=>editaCats(k);
+  if(foco)setTimeout(()=>{const e=$("#sheet").querySelector(foco);e&&!e.disabled&&e.focus()},60);
+}
+function guardaCats(k,fn){const l=S.cats[k].map(t=>t.slice());fn(l);S.cats[k]=l;S=normalize(S);save();render()}
+function cambiaCats(msg,k,fn){conDeshacer(msg,()=>{const l=S.cats[k].map(t=>t.slice());fn(l);S.cats[k]=l;S=normalize(S)})}
+function renombraCat(k,id,v){
+  v=str(v).trim().slice(0,40);const t=S.cats[k].find(x=>x[0]===id);if(!t)return;
+  if(!v){toast("El nombre no puede quedar vacío");editaCats(k);return}
+  if(v===t[1])return;
+  if(S.cats[k].some(x=>x[0]!==id&&norm(x[1])===norm(v))){toast("Ya hay uno con ese nombre");editaCats(k);return}
+  guardaCats(k,l=>{l.find(x=>x[0]===id)[1]=v});toast("Nombre cambiado");
+}
+function aniadeCat(k){
+  const inp=$("#c-new"),v=inp.value.trim().slice(0,40);if(!v){inp.focus();return}
+  if(S.cats[k].some(x=>norm(x[1])===norm(v))){toast("Ya lo tienes en la lista");inp.focus();return}
+  guardaCats(k,l=>{const t=[nuevoIdCat(),v],i=k==="kind"?l.findIndex(x=>x[0]==="otro"):-1;if(i>=0)l.splice(i,0,t);else l.push(t)});
+  editaCats(k,"#c-new");toast("Añadido");
+}
+function mueveCat(k,id,dir){
+  guardaCats(k,l=>{const i=l.findIndex(x=>x[0]===id),j=i+dir;if(i<0||j<0||j>=l.length||l[j][0]==="otro"&&k==="kind")return;[l[i],l[j]]=[l[j],l[i]]});
+  editaCats(k,`[data-${dir<0?"cup":"cdn"}="${id}"]`);
+  setTimeout(()=>{const e=$("#sheet").querySelector(`[data-${dir<0?"cup":"cdn"}="${id}"]`);if(!e||e.disabled){const o=$("#sheet").querySelector(`[data-${dir<0?"cdn":"cup"}="${id}"]`);o&&!o.disabled&&o.focus()}},90);
+}
+function quitaCat(k,id){
+  const I=CATI[k],t=S.cats[k].find(x=>x[0]===id);if(!t||(k==="kind"&&id==="otro"))return;
+  const n=S.shoes.filter(s=>s[I.f]===id).length;
+  if(n&&!confirm(`¿Quitar «${t[1]}»? ${n===1?"Su par pasará":`Sus ${n} pares pasarán`} a ${I.d}.`))return;
+  cambiaCats(`«${t[1]}» quitado`,k,l=>{l.splice(l.findIndex(x=>x[0]===id),1)});
+}
+function reponCats(k){
+  const I=CATI[k];
+  if(!confirm(`¿Volver a la lista de fábrica de «${I.t}»? Se pierden tus cambios, y los pares con valores que no estén en esa lista pasan a ${I.d}.`))return;
+  cambiaCats("Lista de fábrica",k,l=>{l.length=0;BASE[k].forEach(t=>l.push(t.slice()))});
+}
+
 /* ----- Copia de seguridad ----- */
 function hacerCopia(){
   const fotos={};S.shoes.forEach(s=>{if(s.foto&&FOTOS[s.id])fotos[s.id]=FOTOS[s.id]});
-  download(`zapatos-copia-${hoy()}.json`,JSON.stringify({app:"zapatos",schema:SCHEMA,fecha:hoy(),places:S.places,shoes:S.shoes,fotos}),"application/json");
+  download(`zapatos-copia-${hoy()}.json`,JSON.stringify({app:"zapatos",schema:SCHEMA,fecha:hoy(),places:S.places,shoes:S.shoes,cats:S.cats,fotos}),"application/json");
   PREF.copia=Date.now();savePref();
   toast("Copia descargada. Guárdala en un sitio seguro.");if(ui.tab==="ajustes"||ui.tab==="zapatos")render();
 }
@@ -393,6 +464,13 @@ $("#sheet").addEventListener("click",e=>{
   if(d.renombrar){nombrarSitio(d.renombrar);return}
   if(d.rnok){const v=$("#rn-name").value.trim().slice(0,60);if(!v){$("#rn-name").focus();return}const p=sitio(d.rnok);if(p){p.name=v;save()}closeSheet();render();toast("Nombre cambiado");return}
   if(d.quitasitio){quitarSitio(d.quitasitio);return}
+  if(CATK){
+    if(d.cup){mueveCat(CATK,d.cup,-1);return}
+    if(d.cdn){mueveCat(CATK,d.cdn,1);return}
+    if(d.cdel){quitaCat(CATK,d.cdel);return}
+    if(b.id==="c-add"){aniadeCat(CATK);return}
+    if(b.id==="c-reset"){reponCats(CATK);return}
+  }
   switch(b.id){
     case "ed-foto":$("#ed-file").click();break;
     case "ed-nofoto":ED.foto="";ED.quitar=true;edRefrescaFoto();break;
@@ -405,13 +483,16 @@ $("#sheet").addEventListener("input",e=>{
   if(m&&ED)ED[m]=e.target.value;
 });
 $("#sheet").addEventListener("change",async e=>{
+  if(CATK&&e.target.dataset&&e.target.dataset.cid){renombraCat(CATK,e.target.dataset.cid,e.target.value);return}
   if(e.target.id==="ed-file"&&ED){const f=e.target.files[0];e.target.value="";if(!f)return;
     const msg=$("#ed-msg");msg.textContent="Preparando la foto…";
     try{ED.foto=await prepararFoto(f);ED.quitar=false;edRefrescaFoto();msg.textContent="✓ Foto lista"}catch(err){msg.textContent="No se ha podido leer esa foto. Prueba con otra."}}
 });
 $("#sheet").addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.tagName==="INPUT"){
-    if(e.target.id==="np-ok"||e.target.id==="np-name"){e.preventDefault();$("#np-ok").click()}
+    if(e.target.id==="c-new"){e.preventDefault();$("#c-add").click()}
+    else if(e.target.dataset.cid){e.preventDefault();e.target.blur()}
+    else if(e.target.id==="np-ok"||e.target.id==="np-name"){e.preventDefault();$("#np-ok").click()}
     else if(e.target.id==="rn-name"){e.preventDefault();document.querySelector("[data-rnok]").click()}
     else if(e.target.id==="mv-new"){e.preventDefault();document.querySelector("[data-mvnew]").click()}
     else if(/^ed-/.test(e.target.id)){e.preventDefault();$("#ed-save").click()}
@@ -442,6 +523,7 @@ document.addEventListener("click",e=>{
   if(d.par){verPar(d.par);return}
   if(d.sitio!==undefined){verSitio(d.sitio);return}
   if(d.fp!==undefined){ui.fp=d.fp;ui.fk="*";ui.fw="*";ui.q="";render();return}
+  if(d.cat){editaCats(d.cat);return}
   if(d.fab){d.fab==="sitios"?abrirSitios():editarPar(null);return}
   if(d.fsz){PREF.fs=d.fsz;savePref();applyLook();render();document.querySelector(`[data-fsz="${d.fsz}"]`).focus();return}
   if(d.themeSet){PREF.theme=d.themeSet;savePref();applyLook();render();document.querySelector(`[data-theme-set="${d.themeSet}"]`).focus();return}
@@ -452,7 +534,7 @@ document.addEventListener("click",e=>{
     case "bk-later":PREF.snooze=Date.now()+7*864e5;savePref();render();break;
     case "imp":$("#impFile").click();break;
     case "privacy":openPrivacy();break;
-    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=blank();UIS={};saveUIS();ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*"};render(true);toast("Datos borrados")}break;
+    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=normalize({});UIS={};saveUIS();ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*"};render(true);toast("Datos borrados")}break;
     case "set-install":case "ib-how":openInstall();break;
     case "ib-x":store.set("zapatos-install-hide",1);render();break;
     case "set-nov":verNovedades(null);break;
