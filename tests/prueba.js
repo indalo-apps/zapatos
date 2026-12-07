@@ -433,6 +433,17 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     cierto("11 sin errores", errs.length === 0);
     await ctx.close(); }
 
+  // 12 (1.7.1): la foto vertical se ve entera en la ficha
+  { const { ctx, pg, errs } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    const jpg = await pg.evaluate(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 800; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(0, 0, 600, 800); return c.toDataURL("image/jpeg", .9).split(",")[1]; });
+    await pg.click("#fab"); await pg.waitForSelector("#ed-name");
+    await pg.setInputFiles("#ed-file", { name: "v.jpg", mimeType: "image/jpeg", buffer: Buffer.from(jpg, "base64") }); await pg.waitForFunction(() => /Foto lista/.test(document.querySelector("#ed-msg").textContent));
+    await pg.fill("#ed-name", "Vertical"); await pg.fill("#ed-newplace", "Armario"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    await pg.click("[data-par]"); await pg.waitForSelector(".gran img"); await pg.waitForTimeout(700);
+    const r = await pg.evaluate(() => { const i = document.querySelector(".gran img").getBoundingClientRect(), c = document.querySelector(".gran").getBoundingClientRect(); return { dentro: i.top >= c.top - 1 && i.bottom <= c.bottom + 1 && i.left >= c.left - 1 && i.right <= c.right + 1, fit: getComputedStyle(document.querySelector(".gran img")).objectFit }; });
+    cierto("12 la imagen cabe en su recuadro", r.dentro); eq("12 se ve entera (contain)", r.fit, "contain");
+    cierto("12 sin errores", errs.length === 0); await ctx.close(); }
+
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
   function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }

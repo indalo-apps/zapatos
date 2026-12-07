@@ -1,8 +1,11 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.7";
+const VERSION = "1.7.1";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.7.1", [
+    "🖼️ Arreglado: las fotos de pie o en vertical se veían cortadas por arriba y por abajo; ahora se ve la foto entera y algo más grande."
+  ]],
   ["1.7", [
     "🧹 Quitado el «Estado» del par, «Fuera de su sitio» y «Me lo he puesto hoy»: la app vuelve a lo esencial, que es saber dónde está cada par.",
     "☀️ «Hoy» sigue sirviendo para elegir zapatos según el uso, la lluvia y la temporada, y tu primera opción sigue saliendo la primera."
