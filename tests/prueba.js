@@ -485,6 +485,13 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.reload(); cierto("13 persiste tras recargar", (await place("c4")) === gar.id);
     cierto("13 sin errores", errs.length === 0); await ctx.close(); }
 
+  // 14 (1.9.1): el aviso con «Deshacer» cabe en una línea y el botón se ve entero
+  { const { ctx, pg, errs } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    await pg.evaluate(() => toast("Movido a «Armario del dormitorio»", { label: "Deshacer", fn() {} })); await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => { const t = document.querySelector("#toast").getBoundingClientRect(), b = document.querySelector(".toast-act"), x = b.getBoundingClientRect(); return { dentro: x.left >= t.left && x.right <= t.right && b.scrollWidth <= b.clientWidth + 1, ancho: t.width, alto: t.height, btn: x.height >= 43.5 && x.width >= 43.5 }; });
+    cierto("14 el botón cabe dentro del aviso", r.dentro); cierto("14 el aviso no es estrecho", r.ancho > 250); cierto("14 el aviso es de pocas líneas", r.alto < 80); cierto("14 el botón mide 44 px", r.btn);
+    cierto("14 sin errores", errs.length === 0); await ctx.close(); }
+
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
   function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }
