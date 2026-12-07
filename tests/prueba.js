@@ -370,16 +370,11 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.click('.res:has-text("Mocasín B") .par'); await pg.click('[data-fav="diario"]');
     let e = await estado(pg); eq("10 solo un par por uso", [e.shoes.find(x => x.id === "b").fav, e.shoes.find(x => x.id === "g").fav], [["diario"], []]);
     await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
-    // lluvia
-    await pg.click("[data-lluvia]"); eq("10 hoy llueve activo", await pg.locator("[data-lluvia]").getAttribute("aria-pressed"), "true");
-    eq("10 hoy llueve se apunta con el día", (await pg.evaluate(() => JSON.parse(localStorage.getItem("zapatos.v1.ui")).lluvia)).length, 10);
-    cierto("10 aviso: ninguno apto para lluvia", /ninguno de estos es apto/.test(await pg.locator("main").innerText()));
-    await pg.click('.aviso [data-vuso="lluvia"]');
+    // un uso con pares de otra temporada
+    await pg.click("[data-uso-volver]"); await pg.click('.uso[data-vuso="lluvia"]');
     eq("10 pasa a lluvia", await pg.locator("h1").innerText(), "Lluvia / frío");
     cierto("10 los de otra temporada, ocultos", /es de esta época/.test(await pg.locator("main").innerText()));
     await pg.click('[data-estac]'); eq("10 al ver otra temporada sale el par", await pg.locator(".res").count(), 1);
-    cierto("10 con insignia de apto para lluvia", /Apto para lluvia/.test(await pg.locator(".res").innerText()));
-    await pg.click("[data-lluvia]");
     // hueco: ningún par para un uso
     await pg.click("[data-uso-volver]"); await pg.click('.uso[data-vuso="casa"]');
     cierto("10 aviso claro cuando no hay ninguno", /No tienes ningún par para «Estar en casa»/.test(await pg.locator("main").innerText()));

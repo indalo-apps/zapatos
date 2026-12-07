@@ -70,13 +70,11 @@ const delSitio=id=>S.shoes.filter(s=>s.place===id);
 
 /* ===================== HOY: ELEGIR ZAPATOS SEGÚN EL USO (1.6) ===================== */
 const estacion=()=>{const m=new Date().getMonth()+1;return m>=4&&m<=9?"verano":"invierno"};
-const llueve=()=>UIS.lluvia===hoy();
-const aptoLluvia=s=>s.uses.includes("lluvia")||s.kind==="agua"||s.kind==="nieve";
 // Solo se descartan los de la otra estación (verano/invierno); «todo el año» y sin indicar siempre valen
 function cuadraTemp(s){if(ui.estOff)return true;const e=estacion();if(!TEMPORADAS.some(t=>t[0]===e))return true;return !((s.season==="verano"||s.season==="invierno")&&s.season!==e)}
 const lugarTxt=s=>s.place?nombreSitio(s.place)+(s.spot?" · "+s.spot:""):"Sin sitio";
-// Orden: con lluvia, los aptos; tu primera opción; y por nombre
-function cmpUso(uso){const ll=llueve();return (a,b)=>(ll?(aptoLluvia(b)?1:0)-(aptoLluvia(a)?1:0):0)||(b.fav.includes(uso)?1:0)-(a.fav.includes(uso)?1:0)||a.name.localeCompare(b.name,"es")}
+// Orden: tu primera opción y por nombre
+function cmpUso(uso){return (a,b)=>(b.fav.includes(uso)?1:0)-(a.fav.includes(uso)?1:0)||a.name.localeCompare(b.name,"es")}
 function dondeHTML(s,gran){
   const g=gran?" dg":"";
   return `<span class="donde${s.place?"":" sin"}${g}">${IC.pin}<span>${esc(lugarTxt(s))}</span></span>`;
@@ -86,7 +84,6 @@ function refocoPar(id){foco(`[data-par="${id}"]`)}
 function tarjetaRes(s,uso){
   const f=foto(s),ins=[];
   if(s.fav.includes(uso))ins.push(`<span class="badge"><span aria-hidden="true">★ </span>Tu primera opción</span>`);
-  if(llueve()&&aptoLluvia(s))ins.push(`<span class="badge"><span class="ico-t">${IC.u_lluvia}</span>Apto para lluvia</span>`);
   const det=[marcaNombre(s.brand),tipoNombre(s.kind),s.color].filter(Boolean).join(" · ");
   const nm=esc(s.name);
   return `<div class="res"><button class="par grande" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
@@ -94,9 +91,8 @@ function tarjetaRes(s,uso){
 }
 function fila(s,acc,sub){const f=foto(s);
   return `<div class="fila"><button class="main" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span><span class="t"><b>${esc(s.name)}</b>${SEP}<span class="det">${sub}</span></span></button>${acc}</div>`}
-const tglLluvia=()=>`<button class="tog" data-lluvia="1" aria-pressed="${llueve()}"><span class="ico-t">${IC.u_lluvia}</span>Hoy llueve</button>`;
 function vistaInicio(){
-  let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="tgs">${tglLluvia()}</div><div class="usos">`+USOS.map(([k,n])=>{
+  let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="usos">`+USOS.map(([k,n])=>{
     const tot=S.shoes.filter(s=>s.uses.includes(k)),ok=tot.filter(cuadraTemp).length;
     const t=!tot.length?"Ningún par apuntado":ok?pares(ok):"Ninguno de esta época";
     return `<button class="uso${tot.length?"":" vacio"}" data-vuso="${k}"><span class="ico" aria-hidden="true">${IC["u_"+k]||IC.zapatos}</span><b>${esc(n)}</b><span>${t}</span></button>`}).join("")+`</div>`;
@@ -105,13 +101,12 @@ function vistaInicio(){
 function vistaUso(k){
   const todos=S.shoes.filter(s=>s.uses.includes(k)),L=todos.filter(cuadraTemp).sort(cmpUso(k)),oc=todos.length-L.length,est=estacion();
   const nu=esc(usoNombre(k));
-  let h=`<div class="tgs">${tglLluvia()}`+(TEMPORADAS.some(t=>t[0]===est)?`<button class="tog" data-estac="1" aria-pressed="${!ui.estOff}">Solo de ${esc(tempNombre(est).toLowerCase())} y todo el año</button>`:"")+`</div>`;
+  let h=`<div class="tgs">`+(TEMPORADAS.some(t=>t[0]===est)?`<button class="tog" data-estac="1" aria-pressed="${!ui.estOff}">Solo de ${esc(tempNombre(est).toLowerCase())} y todo el año</button>`:"")+`</div>`;
   if(!todos.length)return h+`<div class="card hueco"><h2 style="margin-top:0">No tienes ningún par para «${nu}»</h2><p>Apunta un par nuevo con este uso, o añade este uso a uno que ya tengas (en su ficha, «Editar»).</p>
     <button class="btn primary" data-add-uso="${k}">Añadir un par para este uso</button> <button class="btn" data-uso-volver="1">Ver los demás usos</button></div>`;
   if(!L.length)return h+`<div class="card hueco"><h2 style="margin-top:0">Ningún par de «${nu}» es de esta época</h2><p>Tienes ${pares(todos.length)} para este uso, pero son de otra temporada.</p><button class="btn primary" data-estac="1">Ver también los de otra temporada</button></div>`;
   const lista=L;
   h+=`<p class="cuenta" aria-live="polite"><span><b>${pares(L.length)}</b></span>${oc?`<span>${oc} de otra temporada oculto${oc===1?"":"s"}</span>`:""}</p>`;
-  if(llueve())h+=L.some(aptoLluvia)?`<p class="hint">Hoy llueve: primero los aptos para lluvia.</p>`:(k!=="lluvia"?`<div class="aviso fino"><span><b>Hoy llueve</b> y ninguno de estos es apto para lluvia.</span><button class="btn" data-vuso="lluvia">Ver los de lluvia</button></div>`:"");
   h+=lista.map(s=>tarjetaRes(s,k)).join("");
   return h;
 }
@@ -180,7 +175,7 @@ const IC={
   buscar:`<svg ${SVGA}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,
   mas:`<svg ${SVGA}><path d="M12 5v14M5 12h14"/></svg>`,
   chev:`<svg ${SVGA}><path d="M9 6l6 6-6 6"/></svg>`,
-  u_diario:`<svg ${SVGA}><circle cx="13" cy="4.5" r="1.7"/><path d="M12.5 8.5l-2.5 5 3 2.5 1 5M10 13.5l-2.5 1.5M12.5 8.5l3 2.5 2.5.5M10 13.5l-2 6"/></svg>`,
+  u_diario:`<svg ${SVGA}><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>`,
   u_casa:`<svg ${SVGA}><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>`,
   u_trabajo:`<svg ${SVGA}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/></svg>`,
   u_vestir:`<svg ${SVGA}><path d="M9.5 3h5l-1 3 1.7 12-3.2 3-3.2-3L10.5 6z"/><path d="M10.2 6h3.6"/></svg>`,
@@ -770,7 +765,6 @@ document.addEventListener("click",e=>{
   if(d.cat){editaCats(d.cat);return}
   if(d.vuso!==undefined){ui.uso=d.vuso;ui.todos=false;render(true);return}
   if(d.usoVolver){ui.uso="";render(true);return}
-  if(d.lluvia){UIS.lluvia=llueve()?"":hoy();saveUIS();render();foco("[data-lluvia]");return}
   if(d.estac){ui.estOff=!ui.estOff;render();foco("[data-estac]");return}
   if(d.addUso){editarPar(null,undefined,d.addUso);return}
   if(d.quita){ui[d.quita]="*";pintaLista();return}
