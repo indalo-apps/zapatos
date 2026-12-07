@@ -198,7 +198,16 @@ const IC={
   recarga:`<svg ${SVGA}><path d="M20 5v5h-5M4 19v-5h5M5.6 9A7.5 7.5 0 0 1 19 10M18.4 15A7.5 7.5 0 0 1 5 14"/></svg>`,
   chispas:`<svg ${SVGA}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/></svg>`,
   mail:`<svg ${SVGA}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`,
-  movil:`<svg ${SVGA}><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>`
+  movil:`<svg ${SVGA}><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>`,
+  atras:`<svg ${SVGA}><path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg>`,
+  rayo:`<svg ${SVGA}><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>`,
+  tirita:`<svg ${SVGA}><path d="M4.5 15.5l11-11a3.5 3.5 0 0 1 5 5l-11 11a3.5 3.5 0 0 1-5-5z"/><path d="M9 9l6 6"/></svg>`,
+  papelera:`<svg ${SVGA}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>`,
+  check:`<svg ${SVGA}><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`,
+  lapiz:`<svg ${SVGA}><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>`,
+  equis:`<svg ${SVGA}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  caja:`<svg ${SVGA}><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>`,
+  imagen:`<svg ${SVGA}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>`
 };
 const phFoto=()=>IC.zapatos;
 function renderTabs(){
@@ -878,9 +887,12 @@ DB.abrir().then(DB.todas.bind(DB)).then(m=>{
   if(ui.irNuevo){ui.irNuevo=false;editarPar(null)}
 });
 /* ===================== ACTUALIZACIÓN AUTOMÁTICA ===================== */
+// Cada frase de NOVEDADES empieza con un emoji; aquí se cambia por el icono propio equivalente.
+const NOV_ICO={"↩":"atras","☀":"hoy","☔":"u_lluvia","⚙":"ajustes","⚡":"rayo","✅":"check","✍":"lapiz","✏":"lapiz","✖":"equis","➕":"mas","🎨":"chispas","🏷":"marca","👞":"zapatos","👟":"zapatos","📍":"pin","📦":"caja","🔎":"buscar","🔧":"tirita","🖼":"imagen","🧭":"brujula","🧹":"papelera","🩹":"tirita"};
+const novLi=t=>{const m=/^(\S+)\s+([\s\S]*)$/.exec(t);const k=m&&NOV_ICO[m[1].replace(/\uFE0F/g,"")];return k?`<li><span class="ico-t">${IC[k]}</span><span>${m[2]}</span></li>`:`<li><span>${t}</span></li>`};
 function verNovedades(desde){
   const todas=NOVEDADES.filter(([v])=>!desde||verCmp(v,desde)>0);if(!todas.length)return;
-  openSheet(desde?"¡La app se ha actualizado!":"Novedades",`<div class="nov">${todas.slice(0,4).map(([v,items])=>`<h3>Versión ${v}</h3><ul>${items.map(i=>`<li>${i}</li>`).join("")}</ul>`).join("")}</div>`);
+  openSheet(desde?"¡La app se ha actualizado!":"Novedades",`<div class="nov">${todas.slice(0,4).map(([v,items])=>`<h3>Versión ${v}</h3><ul>${items.map(novLi).join("")}</ul>`).join("")}</div>`);
 }
 (function(){const vista=store.get("zapatos-version",null);store.set("zapatos-version",VERSION);if(vista&&verCmp(VERSION,vista)>0)setTimeout(()=>verNovedades(vista),600)})();
 const EN_WEB=/\.github\.io$/.test(location.hostname)||location.hostname==="localhost";

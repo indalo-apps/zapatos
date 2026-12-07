@@ -1,8 +1,11 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.11";
+const VERSION = "1.12";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.12", [
+    "🎨 También las «Novedades» usan ya los iconos propios, en vez de emojis."
+  ]],
   ["1.11", [
     "🎨 Los iconos de la app (usos, botones de Ajustes, lluvia, cámara…) ahora son dibujos propios, iguales en todos los móviles y con el mismo estilo que la barra de abajo."
   ]],

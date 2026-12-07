@@ -73,7 +73,9 @@ a{color:var(--accent-ink)}
 .hintbox{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.85rem}
 .kbd{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--card);font-weight:600}
 .nov h3{margin:14px 0 4px}
-.nov ul{margin:0;padding-left:20px}
+.nov ul{margin:0;padding:0;list-style:none}
+.nov li{display:flex;gap:8px;margin:6px 0}
+.nov li .ico-t{flex:none;margin:1px 0 0;color:var(--accent-ink)}
 #barra-act{position:fixed;top:0;left:0;right:0;z-index:50;background:var(--accent);color:var(--btn-ink);text-align:center;font-weight:700;padding:calc(8px + var(--safe-t)) 8px 8px;font-size:.9rem}
 @keyframes up{from{transform:translateY(30px)}to{transform:none}}
 @media (prefers-reduced-motion: reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
