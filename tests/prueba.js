@@ -26,6 +26,9 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     const pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", e => errs.push(e.message)); pg.on("console", m => { if (m.type() === "error" && !/favicon|404/.test(m.text())) errs.push(m.text()); });
     pg.on("dialog", d => d.accept());
+    // Desde la 1.6 la app abre en «Hoy»; estas pruebas (1.0 a 1.5) parten de la lista
+    const g = pg.goto.bind(pg); pg.goto = (u, o) => g(u === URL ? URL + "?ir=zapatos" : u, o);
+    const rl = pg.reload.bind(pg); pg.reload = async o => { const r = await rl(o); await pg.waitForSelector("#tabs button"); await pg.click('[data-tab="zapatos"]'); return r; };
     return { ctx, pg, errs };
   };
   // Siembra datos antes de la primera carga (la app guarda su estado al cerrar la página y pisaría lo escrito a mano)
@@ -318,6 +321,116 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.click('#sheet [data-close].btn'); await pg.reload(); await pg.waitForSelector(".par");
     eq("9 persiste tras recargar", (await estado(pg)).cats.brand.some(t => t[1] === "Marca Ruiz"), true);
     cierto("9 sin errores", errs.length === 0);
+    await ctx.close(); }
+
+  // 10 · «Hoy»: elegir por uso, sitio en grande, fuera de su sitio, estado, primera opción, huecos y lluvia (1.6)
+  for (const esquema of axeSrc ? ["light", "dark"] : ["light"]) {
+    const { ctx, pg, errs } = await nuevo({ colorScheme: esquema });
+    const m = new Date().getMonth() + 1, est = m >= 4 && m <= 9 ? "verano" : "invierno", otra = est === "verano" ? "invierno" : "verano";
+    const antes = Date.now() - 20 * 864e5, ahora = Date.now();
+    const base = { kind: "casual", season: "", color: "", who: "", note: "", foto: false, t: 1 };
+    await sembrar(pg, { schema: 1, places: [{ id: "p1", name: "Recibidor" }, { id: "p2", name: "Armario" }], shoes: [
+      { ...base, id: "a", name: "Deportivas A", uses: ["diario", "deporte"], season: "todo", place: "p1", spot: "balda 2", last: ahora },
+      { ...base, id: "b", name: "Mocasín B", uses: ["diario", "trabajo"], season: est, place: "p2", last: 0 },
+      { ...base, id: "c", name: "Botas C", uses: ["diario", "lluvia"], season: otra, place: "p2" },
+      { ...base, id: "d", name: "Sandalias D", uses: ["playa"], season: "verano", place: "p2" },
+      { ...base, id: "e", name: "Náuticos E", uses: ["diario"], place: "p1", state: "seco" },
+      { ...base, id: "f", name: "Zapato F", uses: ["diario"], place: "p1", out: true },
+      { ...base, id: "g", name: "Mocasín G", uses: ["diario"], place: "p2", last: antes, fav: ["deporte"] },
+      { ...base, id: "h", name: "Suelta H", uses: ["trabajo"], place: "", out: true }] });
+    await pg.goto(URL + "index.html"); await pg.waitForSelector(".uso");
+    const e0 = await estado(pg); const sh = id => e0.shoes.find(x => x.id === id);
+    const axe = async n => { if (!axeSrc) return; await pg.waitForTimeout(600); await pg.evaluate(axeSrc); const r = await pg.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map(v => v.id + ": " + v.nodes.slice(0, 2).map(x => x.target.join(" ")).join(" | "))); eq(`10 axe ${n} (${esquema})`, r, []); };
+    eq("10 abre en «Hoy» con zapatos", await pg.locator("h1").innerText(), "Hoy");
+    eq("10 ocho usos como botones", await pg.locator(".uso").count(), 8);
+    cierto("10 «Estar en casa» dice que no hay ningún par", /Ningún par apuntado/.test(await pg.locator('.uso[data-vuso="casa"]').innerText()));
+    cierto("10 «Playa» cuenta los listos", /1 listo/.test(await pg.locator('.uso[data-vuso="playa"]').innerText()) === (est === "verano") || /Ninguno listo/.test(await pg.locator('.uso[data-vuso="playa"]').innerText()));
+    eq("10 sin fav fuera de los usos del par", sh("g").fav, []);
+    eq("10 sin sitio no puede estar fuera", sh("h").out, false);
+    eq("10 sin pestaña de añadir en Hoy", await pg.locator("#fab").isHidden(), true);
+    cierto("10 listado de fuera de su sitio", /Fuera de su sitio · 1/.test(await pg.locator("main").innerText()));
+    cierto("10 listado de no disponibles", /Ahora no disponibles · 1/.test(await pg.locator("main").innerText()));
+    await axe("hoy");
+    // resultados de un uso
+    await pg.click('.uso[data-vuso="diario"]');
+    eq("10 título del uso", await pg.locator("h1").innerText(), "Salir / diario");
+    eq("10 foco al título", await pg.evaluate(() => document.activeElement.id), "titulo");
+    eq("10 solo los 3 primeros", await pg.locator(".res").count(), 3);
+    let nombres = await pg.locator(".res .par b").allInnerTexts();
+    eq("10 orden: sin estrenar, luego el más antiguo, luego el de hoy", nombres, ["Mocasín B", "Mocasín G", "Deportivas A"]);
+    cierto("10 el sitio sale en grande con el detalle", /Recibidor · balda 2/.test(await pg.locator('.res:has-text("Deportivas A") .donde.dg').innerText()));
+    cierto("10 cuenta con los ocultos por temporada", /1 de otra temporada oculto/.test(await pg.locator(".cuenta").innerText()));
+    await pg.click("[data-ver-todos]"); nombres = await pg.locator(".res .par b").allInnerTexts();
+    eq("10 ver todos: fuera de su sitio y secándose, al final", nombres.slice(-2), ["Zapato F", "Náuticos E"]); eq("10 cinco pares de esta época", nombres.length, 5);
+    cierto("10 el que se seca lleva su etiqueta", /Se está secando/.test(await pg.locator('.res:has-text("Náuticos E")').innerText()));
+    cierto("10 el que se seca ofrece «Ya está seco»", await pg.locator('.res:has-text("Náuticos E") [data-estado-ya]').count() === 1);
+    cierto("10 el de fuera ofrece «Ya está en su sitio»", await pg.locator('.res:has-text("Zapato F") [data-ensitio]').count() === 1);
+    await axe("resultados");
+    // me lo pongo / ya está en su sitio
+    await pg.click('.res:has-text("Mocasín B") [data-pongo]'); await pg.waitForTimeout(150);
+    let e = await estado(pg); eq("10 me lo pongo: sale de su sitio", e.shoes.find(x => x.id === "b").out, true); cierto("10 me lo pongo: apunta el día", e.shoes.find(x => x.id === "b").last > ahora - 5000);
+    cierto("10 foco vuelve a la tarjeta", await pg.evaluate(() => document.activeElement.dataset.par === "b"));
+    await pg.click(".toast-act"); eq("10 deshacer me lo pongo", (await estado(pg)).shoes.find(x => x.id === "b").out, false);
+    await pg.click('.res:has-text("Zapato F") [data-ensitio]'); await pg.waitForTimeout(150);
+    eq("10 ya está en su sitio", (await estado(pg)).shoes.find(x => x.id === "f").out, false);
+    await pg.click('.res:has-text("Náuticos E") [data-estado-ya]'); await pg.waitForTimeout(150);
+    eq("10 ya está seco", (await estado(pg)).shoes.find(x => x.id === "e").state, "");
+    // primera opción desde la ficha: solo un par por uso
+    await pg.click('.res:has-text("Mocasín G") .par'); await pg.waitForSelector("[data-fav]");
+    await pg.click('[data-fav="diario"]'); eq("10 primera opción: se guarda", (await estado(pg)).shoes.find(x => x.id === "g").fav, ["diario"]);
+    eq("10 el botón lo dice", await pg.locator('[data-fav="diario"]').getAttribute("aria-pressed"), "true");
+    await axe("ficha"); await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    nombres = await pg.locator(".res .par b").allInnerTexts(); eq("10 su primera opción va arriba", nombres[0], "Mocasín G");
+    cierto("10 con insignia de primera opción", /Tu primera opción/.test(await pg.locator(".res").first().innerText()));
+    await pg.click('.res:has-text("Mocasín B") .par'); await pg.click('[data-fav="diario"]');
+    e = await estado(pg); eq("10 solo un par por uso", [e.shoes.find(x => x.id === "b").fav, e.shoes.find(x => x.id === "g").fav], [["diario"], []]);
+    await pg.click('[data-est="rep"]'); eq("10 estado en reparación", (await estado(pg)).shoes.find(x => x.id === "b").state, "rep");
+    await pg.click('[data-fuera]').catch(() => {}); await pg.click('[data-puesto]'); cierto("10 «me lo he puesto hoy» desde la ficha", /Hoy/.test(await pg.locator("dl.ficha").innerText()));
+    await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    // lluvia
+    await pg.click("[data-lluvia]"); eq("10 hoy llueve activo", await pg.locator("[data-lluvia]").getAttribute("aria-pressed"), "true");
+    eq("10 hoy llueve se apunta con el día", (await pg.evaluate(() => JSON.parse(localStorage.getItem("zapatos.v1.ui")).lluvia)).length, 10);
+    cierto("10 aviso: ninguno apto para lluvia", /ninguno de estos es apto/.test(await pg.locator("main").innerText()));
+    await pg.click('.aviso [data-vuso="lluvia"]');
+    eq("10 pasa a lluvia", await pg.locator("h1").innerText(), "Lluvia / frío");
+    cierto("10 los de otra temporada, ocultos", /es de esta época/.test(await pg.locator("main").innerText()));
+    await pg.click('[data-estac]'); eq("10 al ver otra temporada sale el par", await pg.locator(".res").count(), 1);
+    cierto("10 con insignia de apto para lluvia", /Apto para lluvia/.test(await pg.locator(".res").innerText()));
+    await pg.click("[data-lluvia]");
+    // hueco: ningún par para un uso
+    await pg.click("[data-uso-volver]"); await pg.click('.uso[data-vuso="casa"]');
+    cierto("10 aviso claro cuando no hay ninguno", /No tienes ningún par para «Estar en casa»/.test(await pg.locator("main").innerText()));
+    await axe("hueco");
+    await pg.click("[data-add-uso]"); await pg.waitForSelector("#ed-name");
+    eq("10 el editor ya trae el uso marcado", await pg.locator('[data-uso="casa"]').getAttribute("aria-pressed"), "true");
+    await pg.fill("#ed-name", "Zapatillas de estar"); await pg.fill("#ed-spot", "junto a la cama"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    e = await estado(pg); const z = e.shoes.find(x => x.name === "Zapatillas de estar"); eq("10 par nuevo con el uso y el detalle", [z.uses, z.spot], [["casa"], "junto a la cama"]);
+    cierto("10 ahora sale en su uso", /Zapatillas de estar/.test(await pg.locator("main").innerText()));
+    // lista: estado como filtro y sitio con detalle
+    await pg.click('[data-tab="zapatos"]'); await fil(pg, "#f-e", "rep"); eq("10 filtro Estado: en reparación", await pg.locator("button.par").count(), 1);
+    await pg.evaluate(() => { const b = document.querySelector("[data-quita]"); b && b.click(); }); await pg.waitForTimeout(100); await pg.fill("#q", "junto a la cama"); await pg.waitForTimeout(100); eq("10 la búsqueda encuentra el detalle del sitio", await pg.locator("button.par").count(), 1); await pg.fill("#q", "");
+    await fil(pg, "#f-e", "out"); cierto("10 filtro Estado: fuera de su sitio", /Fuera de su sitio/.test(await pg.locator("#lista").innerText()));
+    await pg.evaluate(() => { const b = document.querySelector("[data-quita]"); b && b.click(); }); await pg.waitForTimeout(100);
+    // sitio: lista de comprobación
+    await pg.click("#fil-btn").catch(() => {}); await pg.keyboard.press("Escape").catch(() => {});
+    await pg.click('[data-tab="hoy"]'); await pg.click('.uso[data-vuso="diario"]'); await pg.click('[data-ver-todos]'); await pg.click('.res:has-text("Deportivas A") [data-pongo]'); await pg.waitForTimeout(150);
+    await pg.click('[data-tab="sitios"]');
+    cierto("10 el sitio cuenta los que están fuera", /1 fuera/.test(await pg.locator('[data-sitio="p1"]').innerText()));
+    await pg.click('[data-sitio="p1"]'); cierto("10 el sitio separa los que están fuera", /Fuera de su sitio · 1/.test(await hoja(pg).innerText()));
+    await axe("sitio con fuera");
+    await pg.click("[data-guardar-todos]"); await pg.waitForTimeout(200); eq("10 guardar en su sitio", (await estado(pg)).shoes.find(x => x.id === "a").out, false);
+    cierto("10 la hoja se actualiza", !/Fuera de su sitio ·/.test(await hoja(pg).innerText()));
+    await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    // enlace directo y persistencia
+    await pg.goto(URL + "?uso=trabajo"); await pg.waitForSelector("h1"); eq("10 enlace directo a un uso", await pg.locator("h1").innerText(), "Trabajar");
+    await pg.reload(); await pg.click('[data-tab="hoy"]'); cierto("10 persiste tras recargar", (await estado(pg)).shoes.some(x => x.id === "b" && x.state === "rep"));
+    // medidas: 44 px y nada que se salga en Hoy y en un uso
+    for (const vista of ["hoy", "uso"]) {
+      await pg.click('[data-tab="hoy"]'); if (vista === "uso") await pg.click('.uso[data-vuso="diario"]');
+      const r = await pg.evaluate(() => ({ chicos: [...document.querySelectorAll("button,select,input:not([type=file]):not([hidden]),a.btn")].filter(x => x.offsetParent !== null).filter(x => { const b = x.getBoundingClientRect(); return b.height < 43.5 || (b.width < 43.5 && !x.classList.contains("link")); }).map(x => (x.id || x.className || x.tagName) + ":" + Math.round(x.getBoundingClientRect().width) + "x" + Math.round(x.getBoundingClientRect().height)), sale: document.documentElement.scrollWidth > innerWidth + 1 }));
+      eq(`10 botones de 44 px (${vista})`, r.chicos.filter(x => !/^link/.test(x)), []); eq(`10 nada se sale (${vista})`, r.sale, false);
+    }
+    cierto("10 sin errores", errs.length === 0);
     await ctx.close(); }
 
   await br.close(); srv.close();

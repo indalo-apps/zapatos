@@ -206,11 +206,34 @@ details.mas label:first-of-type{margin-top:4px}
 .catlist .cfijo{margin-left:6px}
 h1#titulo{margin-bottom:6px}
 
-/* ---- 1.4.1: textos que no cabían ---- */
-.seg{flex-wrap:wrap}
-.seg button{flex:1 1 auto;white-space:nowrap;padding:0 10px}
-#ed-foto{white-space:nowrap;flex:2 1 auto}
-.buscar input::placeholder{overflow:hidden;text-overflow:ellipsis}
-nav.tabs button span{white-space:nowrap}
-.fchip{max-width:100%}
-.fchip>span,.par .datos b{min-width:0}
+/* ---- 1.6 · Hoy ---- */
+.tgs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.usos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
+.uso{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:92px;padding:12px;text-align:left;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--text);font-family:inherit;cursor:pointer;box-shadow:var(--shadow)}
+.uso .ico{font-size:1.5rem;line-height:1.1}
+.uso b{font-size:1rem;line-height:1.2;font-weight:700}
+.uso span:last-child{font-size:.85rem;color:var(--muted)}
+.uso.vacio{border-style:dashed}
+.link.volver{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0;margin:0 0 2px;color:var(--accent-ink);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.res{margin:0 0 14px}
+.res .par{margin-bottom:6px}
+.res .acc{display:flex;flex-wrap:wrap;gap:8px}
+.res .acc .btn{flex:1 1 150px}
+.res.apagado .par{background:var(--card2);border-style:dashed}
+.par.grande{min-height:104px}
+.par.grande .foto{width:84px;height:84px}
+.donde.dg{font-size:1.02rem;line-height:1.3}
+.donde.fuera{color:var(--danger)}
+.insig{display:flex;flex-wrap:wrap;gap:4px;margin:2px 0}
+.badge{display:inline-flex;align-items:center;font-size:.78rem;font-weight:700;line-height:1.2;padding:2px 8px;border-radius:99px;border:1px solid var(--accent-line);background:var(--accent-soft);color:var(--text)}
+.fila{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:6px 8px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.fila .main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:48px;padding:0;background:none;border:0;color:var(--text);text-align:left;font-family:inherit;font-size:1rem;cursor:pointer}
+.fila .foto{flex:none;width:44px;height:44px;border-radius:10px;background:var(--card2);color:var(--muted);overflow:hidden;display:grid;place-items:center}
+.fila .foto img{width:100%;height:100%;object-fit:cover}
+.fila .foto svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fila .t{display:flex;flex-direction:column;min-width:0}
+.fila .t b{font-size:.95rem;overflow-wrap:anywhere}
+.fila .det{font-size:.82rem;color:var(--muted)}
+.fila>.btn{flex:none;padding:8px 12px;font-size:.88rem}
+.card.hueco{margin-top:14px}
+.sheet h3{margin:14px 0 8px}
