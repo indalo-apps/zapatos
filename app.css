@@ -210,7 +210,11 @@ h1#titulo{margin-bottom:6px}
 .tgs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .usos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 6px}
 .uso{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:92px;padding:12px;text-align:left;border-radius:var(--r);border:1px solid var(--line);background:var(--card);color:var(--text);font-family:inherit;cursor:pointer;box-shadow:var(--shadow)}
-.uso .ico{font-size:1.5rem;line-height:1.1}
+.uso .ico{display:block;line-height:0;color:var(--accent-ink)}
+.uso .ico svg{width:28px;height:28px}
+.btn>svg{width:20px;height:20px;flex:none}
+.ico-t{display:inline-block;line-height:0;margin-right:5px;vertical-align:-3px}
+.ico-t svg{width:18px;height:18px}
 .uso b{font-size:1rem;line-height:1.2;font-weight:700}
 .uso span:last-child{font-size:.85rem;color:var(--muted)}
 .uso.vacio{border-style:dashed}

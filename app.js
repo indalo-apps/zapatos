@@ -69,7 +69,6 @@ const parDe=id=>S.shoes.find(s=>s.id===id);
 const delSitio=id=>S.shoes.filter(s=>s.place===id);
 
 /* ===================== HOY: ELEGIR ZAPATOS SEGÚN EL USO (1.6) ===================== */
-const USO_EMO={diario:"🚶",casa:"🏠",trabajo:"💼",vestir:"👔",deporte:"🏃",campo:"🥾",playa:"🏖️",lluvia:"☔"};
 const estacion=()=>{const m=new Date().getMonth()+1;return m>=4&&m<=9?"verano":"invierno"};
 const llueve=()=>UIS.lluvia===hoy();
 const aptoLluvia=s=>s.uses.includes("lluvia")||s.kind==="agua"||s.kind==="nieve";
@@ -87,7 +86,7 @@ function refocoPar(id){foco(`[data-par="${id}"]`)}
 function tarjetaRes(s,uso){
   const f=foto(s),ins=[];
   if(s.fav.includes(uso))ins.push(`<span class="badge"><span aria-hidden="true">★ </span>Tu primera opción</span>`);
-  if(llueve()&&aptoLluvia(s))ins.push(`<span class="badge"><span aria-hidden="true">☔ </span>Apto para lluvia</span>`);
+  if(llueve()&&aptoLluvia(s))ins.push(`<span class="badge"><span class="ico-t">${IC.lluvia}</span>Apto para lluvia</span>`);
   const det=[marcaNombre(s.brand),tipoNombre(s.kind),s.color].filter(Boolean).join(" · ");
   const nm=esc(s.name);
   return `<div class="res"><button class="par grande" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
@@ -95,12 +94,12 @@ function tarjetaRes(s,uso){
 }
 function fila(s,acc,sub){const f=foto(s);
   return `<div class="fila"><button class="main" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span><span class="t"><b>${esc(s.name)}</b>${SEP}<span class="det">${sub}</span></span></button>${acc}</div>`}
-const tglLluvia=()=>`<button class="tog" data-lluvia="1" aria-pressed="${llueve()}"><span aria-hidden="true">☔ </span>Hoy llueve</button>`;
+const tglLluvia=()=>`<button class="tog" data-lluvia="1" aria-pressed="${llueve()}"><span class="ico-t">${IC.lluvia}</span>Hoy llueve</button>`;
 function vistaInicio(){
   let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="tgs">${tglLluvia()}</div><div class="usos">`+USOS.map(([k,n])=>{
     const tot=S.shoes.filter(s=>s.uses.includes(k)),ok=tot.filter(cuadraTemp).length;
     const t=!tot.length?"Ningún par apuntado":ok?pares(ok):"Ninguno de esta época";
-    return `<button class="uso${tot.length?"":" vacio"}" data-vuso="${k}"><span class="ico" aria-hidden="true">${USO_EMO[k]||"👟"}</span><b>${esc(n)}</b><span>${t}</span></button>`}).join("")+`</div>`;
+    return `<button class="uso${tot.length?"":" vacio"}" data-vuso="${k}"><span class="ico" aria-hidden="true">${IC["u_"+k]||IC.zapatos}</span><b>${esc(n)}</b><span>${t}</span></button>`}).join("")+`</div>`;
   return h+`<p class="nada0" style="margin-top:14px"><button class="link" data-tab="zapatos">Ver todos mis zapatos</button></p>`;
 }
 function vistaUso(k){
@@ -181,7 +180,25 @@ const IC={
   pin:`<svg ${SVGA}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
   buscar:`<svg ${SVGA}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,
   mas:`<svg ${SVGA}><path d="M12 5v14M5 12h14"/></svg>`,
-  chev:`<svg ${SVGA}><path d="M9 6l6 6-6 6"/></svg>`
+  chev:`<svg ${SVGA}><path d="M9 6l6 6-6 6"/></svg>`,
+  u_diario:`<svg ${SVGA}><circle cx="13" cy="4.5" r="1.7"/><path d="M12.5 8.5l-2.5 5 3 2.5 1 5M10 13.5l-2.5 1.5M12.5 8.5l3 2.5 2.5.5M10 13.5l-2 6"/></svg>`,
+  u_casa:`<svg ${SVGA}><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>`,
+  u_trabajo:`<svg ${SVGA}><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 13h18"/></svg>`,
+  u_vestir:`<svg ${SVGA}><path d="M9.5 3h5l-1 3 1.7 12-3.2 3-3.2-3L10.5 6z"/><path d="M10.2 6h3.6"/></svg>`,
+  u_deporte:`<svg ${SVGA}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>`,
+  u_campo:`<svg ${SVGA}><path d="M3 19l6-11 4 7 2-3 6 7z"/></svg>`,
+  u_playa:`<svg ${SVGA}><circle cx="12" cy="9" r="3.5"/><path d="M12 2.5V4M5.5 5l1 1M18.5 5l-1 1M3 18c1.5 0 1.5-1.3 3-1.3s1.5 1.3 3 1.3 1.5-1.3 3-1.3 1.5 1.3 3 1.3 1.5-1.3 3-1.3 1.5 1.3 3 1.3M3 21c1.5 0 1.5-1.3 3-1.3s1.5 1.3 3 1.3 1.5-1.3 3-1.3 1.5 1.3 3 1.3 1.5-1.3 3-1.3 1.5 1.3 3 1.3"/></svg>`,
+  u_lluvia:`<svg ${SVGA}><path d="M3 12a9 9 0 0 1 18 0z"/><path d="M12 3V2M12 12v6a2 2 0 0 0 4 0"/></svg>`,
+  brujula:`<svg ${SVGA}><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>`,
+  marca:`<svg ${SVGA}><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/></svg>`,
+  camara:`<svg ${SVGA}><path d="M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>`,
+  baja:`<svg ${SVGA}><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>`,
+  sube:`<svg ${SVGA}><path d="M12 16V5M7 9.5l5-5 5 5M5 20h14"/></svg>`,
+  candado:`<svg ${SVGA}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`,
+  recarga:`<svg ${SVGA}><path d="M20 5v5h-5M4 19v-5h5M5.6 9A7.5 7.5 0 0 1 19 10M18.4 15A7.5 7.5 0 0 1 5 14"/></svg>`,
+  chispas:`<svg ${SVGA}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4M17 18h4"/></svg>`,
+  mail:`<svg ${SVGA}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`,
+  movil:`<svg ${SVGA}><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>`
 };
 const phFoto=()=>IC.zapatos;
 function renderTabs(){
@@ -312,23 +329,23 @@ function vistaAjustes(){
   <div class="seg" role="group" aria-labelledby="th-l">${THEMES.map(t=>`<button data-theme-set="${t[0]}" aria-pressed="${PREF.theme===t[0]}">${t[1]}</button>`).join("")}</div>
   <h2>Categorías</h2>
   <p class="hint">Cambia a tu gusto los tipos de zapato, los usos, las temporadas y las marcas: nombres, orden, quitar o añadir.</p>
-  <div class="acciones"><button class="btn" data-cat="kind">👞 Tipos</button><button class="btn" data-cat="use">🧭 Usos</button><button class="btn" data-cat="season">☀️ Temporadas</button> <button class="btn" data-cat="brand">🏷️ Marcas</button></div>
+  <div class="acciones"><button class="btn" data-cat="kind">${IC.zapatos}Tipos</button><button class="btn" data-cat="use">${IC.brujula}Usos</button><button class="btn" data-cat="season">${IC.hoy}Temporadas</button> <button class="btn" data-cat="brand">${IC.marca}Marcas</button></div>
   <h2>Instalar en el móvil</h2>
   <p class="hint">${isStandalone()?"✓ Ya la estás usando como app instalada.":"Tenla en la pantalla de inicio, como una app."}</p>
-  ${isStandalone()?"":`<button class="btn" id="set-install">📲 Cómo añadirla a la pantalla de inicio</button>`}
+  ${isStandalone()?"":`<button class="btn" id="set-install">${IC.movil}Cómo añadirla a la pantalla de inicio</button>`}
   <h2>Copia de seguridad</h2>
   <p class="hint">Tus zapatos, sitios y fotos se guardan solo en este móvil. Descarga una copia de vez en cuando y guárdala en un sitio seguro (iCloud, correo…).${dias==null?" Todavía no has hecho ninguna.":` Última copia: hace ${dias===0?"menos de un día":dias+(dias===1?" día":" días")}.`}</p>
-  <button class="btn" id="exp">📥 Descargar copia</button> <button class="btn" id="imp">📤 Restaurar copia</button>
+  <button class="btn" id="exp">${IC.baja}Descargar copia</button> <button class="btn" id="imp">${IC.sube}Restaurar copia</button>
   <input type="file" id="impFile" accept="application/json,.json" hidden>
   <h2>Acerca de</h2>
   <div class="about"><img src="icon-192.png" alt="" width="56" height="56"><div><b>Zapatos</b><br><span class="hint" style="margin:0">Versión ${VERSION} · Carlos Moreno Otto</span></div></div>
   <p class="hint">© 2026 Carlos Moreno Otto. Todos los derechos reservados. Uso personal gratuito.</p>
-  <a class="btn" href="https://github.com/indalo-apps/zapatos/issues" target="_blank" rel="noopener">✉️ Contacto y sugerencias</a> <button class="btn" id="privacy">🔒 Privacidad</button>
+  <a class="btn" href="https://github.com/indalo-apps/zapatos/issues" target="_blank" rel="noopener">${IC.mail}Contacto y sugerencias</a> <button class="btn" id="privacy">${IC.candado}Privacidad</button>
   <h2>Aviso</h2>
   <p class="hint">Esta app es una ayuda para llevar el orden de tus zapatos y puede contener errores. Si cambias de móvil o borras los datos del navegador, se pierde lo apuntado: usa la copia de seguridad.</p>
   <h2>Versión</h2>
   <p class="hint">Versión ${VERSION}. Se actualiza sola cuando hay una versión nueva.</p>
-  <button class="btn" id="set-upd">🔄 Buscar actualizaciones</button> <button class="btn" id="set-nov">✨ Ver novedades</button>
+  <button class="btn" id="set-upd">${IC.recarga}Buscar actualizaciones</button> <button class="btn" id="set-nov">${IC.chispas}Ver novedades</button>
   <p class="estado" id="upd-msg" role="status"></p>
   <h2>Datos</h2>
   <button class="btn danger" id="wipe">Borrar todos los datos de este móvil</button>
@@ -411,7 +428,7 @@ function editarPar(id,lugar,uso){
   const pers=personas();
   openSheet(s?"Editar par":"Añadir un par",`
     <div class="gran ed" id="ed-prev">${edFotoHTML()}</div>
-    <div class="acciones"><button class="btn" id="ed-foto" data-first="1">📷 Hacer o elegir foto</button><button class="btn" id="ed-nofoto" ${edTieneFoto()?"":"hidden"}>Quitar foto</button></div>
+    <div class="acciones"><button class="btn" id="ed-foto" data-first="1">${IC.camara}Hacer o elegir foto</button><button class="btn" id="ed-nofoto" ${edTieneFoto()?"":"hidden"}>Quitar foto</button></div>
     <input type="file" id="ed-file" accept="image/*" hidden>
     <p class="estado" id="ed-msg" role="status"></p>
     <label for="ed-name">Nombre (como tú lo llames)</label><input id="ed-name" type="text" maxlength="80" placeholder="Ej.: Deportivas blancas" autocomplete="off" value="${esc(ED.name)}">
@@ -789,7 +806,7 @@ addEventListener("appinstalled",()=>{deferredPrompt=null;store.set("zapatos-inst
 function installBannerHTML(){
   if(isStandalone()||store.get("zapatos-install-hide",0))return "";
   if(!IS_IOS&&!IS_ANDROID&&!deferredPrompt)return "";
-  return `<div class="install-banner"><img src="icon-192.png" alt=""><div><b>📲 Instálala en tu móvil</b>Tenla en la pantalla de inicio, como una app.</div>
+  return `<div class="install-banner"><img src="icon-192.png" alt=""><div><b><span class="ico-t">${IC.movil}</span>Instálala en tu móvil</b>Tenla en la pantalla de inicio, como una app.</div>
     <button class="btn primary" id="ib-how">${deferredPrompt?"Instalar":"Ver cómo"}</button><button class="x" id="ib-x" aria-label="No mostrar más el aviso de instalar">×</button></div>`;
 }
 async function installNow(){if(!deferredPrompt)return;deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch(e){}deferredPrompt=null}
