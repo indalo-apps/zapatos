@@ -237,3 +237,14 @@ h1#titulo{margin-bottom:6px}
 .fila>.btn{flex:none;padding:8px 12px;font-size:.88rem}
 .card.hueco{margin-top:14px}
 .sheet h3{margin:14px 0 8px}
+
+/* × para borrar el texto de un campo (1.6.1) */
+.cxp{position:relative}
+.conx{padding-right:46px !important}
+input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.xlimpia{position:absolute;z-index:2;width:44px;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:50%}
+.xlimpia[hidden]{display:none}
+.xlimpia svg{position:static;left:auto;top:auto;width:24px;height:24px;stroke:none;pointer-events:none}
+.xlimpia .xf{fill:var(--muted)}
+.xlimpia svg .xt{stroke:var(--card2);stroke-width:2.4;stroke-linecap:round;fill:none}
+.xlimpia:focus-visible{outline:2px solid var(--accent-ink)}

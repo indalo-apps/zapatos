@@ -433,6 +433,29 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     cierto("10 sin errores", errs.length === 0);
     await ctx.close(); }
 
+  // 11 (1.6.1): × para borrar todo el texto de un campo
+  { const { ctx, pg, errs } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    await pg.click('[data-tab="zapatos"]'); await pg.click("#fab"); await pg.waitForSelector("#ed-name");
+    cierto("11 sin texto no hay ×", await pg.locator('.xlimpia[data-de="ed-name"]').count() === 0 || await pg.locator('.xlimpia[data-de="ed-name"]').isHidden());
+    await pg.fill("#ed-name", "Deportivas blancas");
+    await pg.waitForSelector('.xlimpia[data-de="ed-name"]:visible');
+    const caja = await pg.locator('.xlimpia[data-de="ed-name"]').boundingBox();
+    cierto("11 la × mide 44 px", caja && caja.width >= 44 && caja.height >= 44);
+    const campo = await pg.locator("#ed-name").boundingBox();
+    cierto("11 la × queda dentro del campo", caja.x >= campo.x && caja.x + caja.width <= campo.x + campo.width + 1 && caja.y >= campo.y - 5 && caja.y + caja.height <= campo.y + campo.height + 5);
+    await pg.click('.xlimpia[data-de="ed-name"]');
+    eq("11 la × vacía el campo", await pg.inputValue("#ed-name"), "");
+    cierto("11 el campo sigue enfocado", await pg.evaluate(() => document.activeElement.id === "ed-name"));
+    cierto("11 la × se esconde al vaciar", await pg.locator('.xlimpia[data-de="ed-name"]').isHidden());
+    await pg.fill("#ed-name", "Otro"); await pg.click('.xlimpia[data-de="ed-name"]'); await pg.fill("#ed-name", "Nuevo"); await pg.click("#ed-save").catch(() => {});
+    await pg.keyboard.press("Escape").catch(() => {});
+    // búsqueda de la lista
+    await pg.waitForSelector("#q"); await pg.fill("#q", "xyz");
+    await pg.waitForSelector('.xlimpia[data-de="q"]:visible'); await pg.click('.xlimpia[data-de="q"]');
+    eq("11 la × vacía la búsqueda", await pg.inputValue("#q"), ""); eq("11 la búsqueda se actualiza", (await pg.evaluate(() => ui.q)), "");
+    cierto("11 sin errores", errs.length === 0);
+    await ctx.close(); }
+
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
   function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }

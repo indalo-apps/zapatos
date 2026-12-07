@@ -1,8 +1,12 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.6";
+const VERSION = "1.6.1";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.6.1", [
+    "✖️ Cada campo de texto (nombre del par, búsqueda, color…) tiene ahora una × para borrar todo de un toque.",
+    "🩹 Arreglada la banda de la barra de abajo, que a veces se quedaba a media pantalla al cerrar el teclado."
+  ]],
   ["1.6", [
     "☀️ Nueva pestaña «Hoy»: toca para qué es (salir, trabajar, lluvia…) y verás los 3 pares que mejor te valen, con el sitio donde están en grande.",
     "☔ «Hoy llueve» pone primero los aptos para lluvia, y la temporada se ajusta sola según el mes.",

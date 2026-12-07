@@ -845,5 +845,50 @@ function revisaTeclado(){const a=document.activeElement,campo=a&&/^(TEXTAREA|INP
 vv&&vv.addEventListener("resize",revisaTeclado);
 document.addEventListener("focusin",()=>setTimeout(revisaTeclado,250));
 document.addEventListener("focusout",()=>setTimeout(revisaTeclado,150));
+// × para borrar todo el texto de un campo (se crea al enfocar el campo, y vive en su mismo contenedor)
+function campoX(i){return i&&i.tagName==="INPUT"&&(i.type==="text"||i.type==="search")&&!i.readOnly&&!i.disabled&&!i.dataset.cid}
+function colocaX(i){
+  const p=i.parentElement;if(!p)return null;
+  let b=p.querySelector(`.xlimpia[data-de="${i.id}"]`);
+  if(!b){
+    if(getComputedStyle(p).position==="static")p.classList.add("cxp");
+    b=document.createElement("button");b.type="button";b.className="xlimpia";b.dataset.de=i.id;
+    b.setAttribute("aria-label","Borrar todo el texto");
+    b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="xf"/><path d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8" class="xt"/></svg>`;
+    i.insertAdjacentElement("afterend",b);i.classList.add("conx");
+  }
+  const h=i.offsetHeight,w=i.offsetWidth;
+  b.style.top=(i.offsetTop+(h-44)/2)+"px";b.style.left=(i.offsetLeft+w-46)+"px";
+  b.hidden=!i.value;return b;
+}
+document.addEventListener("focusin",e=>{if(campoX(e.target))colocaX(e.target)});
+document.addEventListener("input",e=>{if(campoX(e.target))colocaX(e.target)});
+// pointerdown no deja que el campo pierda el foco (así el teclado no parpadea)
+document.addEventListener("pointerdown",e=>{if(e.target.closest&&e.target.closest(".xlimpia"))e.preventDefault()},true);
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest(".xlimpia");if(!b)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const i=b.parentElement.querySelector("#"+CSS.escape(b.dataset.de));if(!i)return;
+  i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));b.hidden=true;i.focus();
+},true);
+// Arreglo de la banda: en iPhone, al cerrar el teclado la barra de pestañas a veces se queda a media pantalla.
+// Si se ve que la barra no está pegada al borde de abajo y no se está escribiendo, se obliga a repintarla.
+let reajustando=false;
+function reajustaBarra(){
+  if(reajustando)return;const n=document.getElementById("tabs");if(!n||document.body.classList.contains("escribiendo"))return;
+  const a=document.activeElement;if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName))return;
+  const alto=vv?vv.height+vv.offsetTop:innerHeight;
+  if(Math.abs(n.getBoundingClientRect().bottom-alto)<=2&&(!vv||Math.abs(vv.height-innerHeight)<=2))return;
+  reajustando=true;
+  const x=scrollX,y=scrollY,f=document.getElementById("fab");
+  [n,f].forEach(el=>{if(el){el.style.display="none";void el.offsetHeight;el.style.display=""}});
+  scrollTo(x,y+1);scrollTo(x,y);
+  setTimeout(()=>{reajustando=false},400);
+}
+document.addEventListener("focusout",()=>setTimeout(reajustaBarra,450));
+vv&&vv.addEventListener("resize",()=>setTimeout(reajustaBarra,350));
+vv&&vv.addEventListener("scroll",()=>setTimeout(reajustaBarra,350));
+addEventListener("scroll",()=>setTimeout(reajustaBarra,500),{passive:true});
+addEventListener("pageshow",()=>setTimeout(reajustaBarra,300));
 if(/[?&]u=/.test(location.search))history.replaceState(history.state,"",location.pathname);
 if(EN_WEB&&"serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{}))}
