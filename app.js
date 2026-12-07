@@ -235,7 +235,7 @@ function listaHTML(){
   if(!L.length)return `<p class="nada">${act?"Ningún par coincide con la búsqueda o los filtros.":""}</p>${act?`<p class="nada0"><button class="btn" data-qfall="1">Quitar búsqueda y filtros</button></p>`:""}`;
   const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length;
   const cab=L.length!==n?`${L.length} de ${pares(n)}`:`<b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}`;
-  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}</p>`+L.map(tarjetaPar).join("");
+  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}${sin?"":`<button class="link" data-ord="1">Ordenar rápido</button>`}</p>`+L.map(tarjetaPar).join("");
 }
 function quitaTodo(){ui.q="";ui.fp=ui.fk=ui.fw=ui.ft=ui.fu=ui.fb="*";const q=$("#q");if(q)q.value="";pintaLista()}
 function abreFiltros(){
@@ -282,12 +282,13 @@ function vistaZapatos(){
       <button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
   }
   const inst=installBannerHTML();
-  h+=(inst||avisoCopia())+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
+  const sinS=S.shoes.filter(s=>!s.place).length;
+  h+=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>${pares(sinS)} sin sitio.</b> Ordénalos tocando su foto.</span><button class="btn primary" data-ord="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button></div>`:"")+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
     <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div>`;
   return h+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
-  let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>`;
+  let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>${S.shoes.length?`<p style="margin:0 0 12px"><button class="btn" data-ord="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button></p>`:""}`;
   if(!S.places.length){
     return h+`<div class="card bienvenida"><div class="gran">${IC.sitios}</div><h2 style="margin-top:0">¿Dónde guardas los zapatos?</h2>
       <p>Apunta cada sitio de la casa: el recibidor, un armario, el trastero…</p><button class="btn primary" id="add-sitio">Apuntar mis sitios</button></div>`;
@@ -361,7 +362,7 @@ function openSheet(title,body,foot){
     <div class="sheet-foot">${foot||`<button class="btn primary block" data-close="1">Entendido</button>`}</div></div></div>`;
   s.hidden=false;setTimeout(()=>{const b=s.querySelector("[data-first]")||s.querySelector(".xbtn");b&&b.focus()},30);
 }
-function closeSheet(){ED=null;CATK=null;recargaHoja=null;const s=$("#sheet");s.hidden=true;s.innerHTML="";if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
+function closeSheet(){const o=ORD;ED=null;CATK=null;ORD=null;recargaHoja=null;const s=$("#sheet");s.hidden=true;s.innerHTML="";if(o)render();if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
 
 /* ----- Detalle de un par ----- */
 function verPar(id){
@@ -459,6 +460,67 @@ async function guardarPar(){
   else toast(`Guardado ${donde}${aviso}`,{label:"Añadir otro",fn:()=>editarPar(null,s.place)});
 }
 
+/* ----- Ordenar rápido (1.8): se elige un sitio y se toca la foto de cada par ----- */
+let ORD=null;
+const ordBase=()=>S.shoes.filter(s=>!ORD.sin||!s.place||ORD.tocados.has(s.id));
+const ordLista=()=>ordBase().filter(s=>ORD.kind==="*"||s.kind===ORD.kind).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+function ordenarRapido(){
+  const sin=S.shoes.some(s=>!s.place);
+  ORD={place:S.places.some(p=>p.id===UIS.ultimo)?UIS.ultimo:(S.places[0]?S.places[0].id:""),kind:"*",sin,tocados:new Set(),msg:""};
+  openSheet("Ordenar rápido",`<div id="ord-cab" class="ord-cab"></div>
+    <details class="mas" id="ord-nuevo" ${S.places.length?"":"open"}><summary>Sitio nuevo</summary>
+    <label for="ord-new">Nombre del sitio nuevo</label><div class="acciones"><input id="ord-new" type="text" maxlength="60" placeholder="Ej.: Armario del pasillo" autocomplete="off"><button class="btn" data-ord-new="1" style="flex:0 0 auto">Añadir</button></div></details>
+    <div id="ord-main"></div>`,
+    `<button class="btn primary block" id="ord-fin" data-close="1">Listo</button>`);
+  recargaHoja=ordPinta;ordPinta();
+}
+function ordCabHTML(){
+  return `<p class="lab" id="ord-l" style="margin:0 0 4px">Van a este sitio:</p><div class="chips" role="group" aria-labelledby="ord-l">`+
+    (S.places.length?S.places.map(p=>`<button class="tog" data-ordp="${p.id}" aria-pressed="${ORD.place===p.id}">${esc(p.name)} (${delSitio(p.id).length})</button>`).join(""):`<span class="hint" style="margin:0">Primero crea un sitio, en «Sitio nuevo».</span>`)+`</div>`;
+}
+function ordMainHTML(){
+  const base=ordBase(),L=ordLista(),pl=sitio(ORD.place);
+  const kinds=TIPOS.map(([k,n])=>[k,n,base.filter(s=>s.kind===k).length]).filter(x=>x[2]||x[0]===ORD.kind);
+  let h=`<div class="tgs"><button class="tog" data-ord-sin="1" aria-pressed="${ORD.sin}">Solo los que aún no tienen sitio</button></div>`;
+  if(kinds.length>1||ORD.kind!=="*")h+=`<p class="lab" id="ord-kl" style="margin-top:6px">Tipo de zapato</p><div class="chips" role="group" aria-labelledby="ord-kl"><button class="tog" data-ordk="*" aria-pressed="${ORD.kind==="*"}">Todos (${base.length})</button>${kinds.map(([k,n,c])=>`<button class="tog" data-ordk="${k}" aria-pressed="${ORD.kind===k}">${esc(n)} (${c})</button>`).join("")}</div>`;
+  h+=`<p class="estado" id="ord-msg" role="status" tabindex="-1">${esc(ORD.msg)}</p>`;
+  if(pl&&!ORD.msg)h+=`<p class="hint">Toca la foto de cada par para ponerlo en «${esc(pl.name)}». Vuelve a tocarla para quitarlo.</p>`;
+  const mover=pl?L.filter(s=>s.place!==ORD.place):[];
+  if(mover.length>1)h+=`<p style="margin:0 0 8px"><button class="btn block" data-ord-todos="1">Poner los ${mover.length} de esta lista en «${esc(pl.name)}»</button></p>`;
+  if(!L.length)return h+(ORD.sin?`<div class="card hueco"><h2 style="margin-top:0">¡Todo ordenado!</h2><p>No queda ningún par sin sitio${ORD.kind!=="*"?" de este tipo":""}.</p><button class="btn" data-ord-sin="1">Ver también los que ya tienen sitio</button></div>`:`<p class="nada">No hay ningún par de este tipo.</p>`);
+  return h+`<div class="ord-grid">${L.map(s=>{const aqui=!!ORD.place&&s.place===ORD.place,f=foto(s),st=aqui?"✓ Aquí":(s.place?"En: "+esc(nombreSitio(s.place)):"Sin sitio");
+    return `<button class="ord-par${s.place?"":" sin"}" data-ordz="${s.id}" aria-pressed="${aqui}"><span class="ft">${f?`<img src="${f}" alt="">`:phFoto()}</span><b>${esc(s.name)}</b><span class="st">${st}</span></button>`}).join("")}</div>`;
+}
+function ordPinta(){
+  if(!ORD)return;
+  if(ORD.place&&!sitio(ORD.place))ORD.place="";
+  const cab=$("#ord-cab"),mn=$("#ord-main");if(!cab||!mn)return;
+  // el foco vuelve al mismo botón después de repintar
+  const a=document.activeElement,K=[["ordp","data-ordp"],["ordk","data-ordk"],["ordz","data-ordz"],["ordSin","data-ord-sin"],["ordTodos","data-ord-todos"]];
+  const f=a&&a.closest&&a.closest("#ord-cab,#ord-main")?K.find(([k])=>a.dataset[k]!==undefined):null,v=f?a.dataset[f[0]]:null;
+  cab.innerHTML=ordCabHTML();mn.innerHTML=ordMainHTML();
+  const fin=$("#ord-fin");if(fin){const q=S.shoes.filter(s=>!s.place).length;fin.textContent=q?`Listo · quedan ${pares(q)} sin sitio`:"Listo"}
+  if(f){const e=$("#sheet").querySelector(`[${f[1]}="${v}"]`)||$("#ord-msg");e&&e.focus({preventScroll:true})}
+}
+function ordToca(id){
+  const s=parDe(id);if(!s||!ORD)return;
+  if(!ORD.place){ORD.msg="Elige primero a qué sitio van, arriba.";ordPinta();return}
+  if(s.place===ORD.place){s.place="";ORD.msg=`«${s.name}» queda sin sitio.`}
+  else{s.place=ORD.place;ORD.msg=`✓ «${s.name}» puesto en «${nombreSitio(ORD.place)}».`}
+  ORD.tocados.add(id);UIS.ultimo=ORD.place;saveUIS();save();ordPinta();
+}
+function ordTodos(){
+  const pl=sitio(ORD.place);if(!pl)return;
+  const L=ordLista().filter(s=>s.place!==ORD.place);if(!L.length)return;
+  ORD.msg="";
+  conDeshacer(`${pares(L.length)} puestos en «${pl.name}»`,()=>{L.forEach(s=>{s.place=ORD.place;ORD.tocados.add(s.id)});UIS.ultimo=ORD.place;saveUIS()});
+}
+function ordNuevo(){
+  const inp=$("#ord-new"),id=nuevoSitio(inp.value);if(!id){inp.focus();return}
+  ORD.place=id;UIS.ultimo=id;saveUIS();save();inp.value="";$("#ord-nuevo").open=false;
+  ORD.msg=`Sitio «${nombreSitio(id)}» listo: toca las fotos de los pares que van ahí.`;ordPinta();
+}
+
 /* ----- Sitios ----- */
 function verSitio(id){
   const sin=id==="",p=sitio(id);if(!sin&&!p)return;
@@ -467,7 +529,7 @@ function verSitio(id){
   if(!L.length)b+=`<p class="nada">No hay ningún par aquí.</p>`;
   if(L.length)b+=L.map(tarjetaPar).join("");
   openSheet(esc(sin?"Sin sitio":p.name),b,
-    sin?null:`<button class="btn primary block" data-addaqui="${id}" data-first="1">Añadir un par aquí</button>
+    sin?`<button class="btn primary block" data-ord="1" data-first="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button>`:`<button class="btn primary block" data-addaqui="${id}" data-first="1">Añadir un par aquí</button>
      <div class="acciones" style="margin-top:10px"><button class="btn" data-renombrar="${id}">Cambiar nombre</button><button class="btn danger" data-quitasitio="${id}">Quitar sitio</button></div>`);
   recargaHoja=()=>verSitio(id);
 }
@@ -571,6 +633,15 @@ $("#sheet").addEventListener("click",e=>{
   if(d.uso&&ED){const i=ED.uses.indexOf(d.uso);if(i>=0)ED.uses.splice(i,1);else ED.uses.push(d.uso);b.setAttribute("aria-pressed",String(i<0));return}
   if(d.fav&&d.pid){const s=parDe(d.pid);if(s){const k=d.fav;if(s.fav.includes(k))s.fav=s.fav.filter(x=>x!==k);else{S.shoes.forEach(o=>{o.fav=o.fav.filter(x=>x!==k)});s.fav.push(k)}save();render();verPar(s.id);foco(`[data-fav="${k}"]`)}return}
   if(d.qfall){quitaTodo();if($("#fil-ver"))abreFiltros();return}
+  if(d.ord!==undefined){ordenarRapido();return}
+  if(ORD){
+    if(d.ordp!==undefined){ORD.place=d.ordp;ORD.msg="";ordPinta();return}
+    if(d.ordk!==undefined){ORD.kind=d.ordk;ORD.msg="";ordPinta();return}
+    if(d.ordSin){ORD.sin=!ORD.sin;ORD.msg="";ordPinta();return}
+    if(d.ordz){ordToca(d.ordz);return}
+    if(d.ordTodos){ordTodos();return}
+    if(d.ordNew){ordNuevo();return}
+  }
   if(d.par){verPar(d.par);return}
   if(d.mover){moverPar(d.mover);return}
   if(d.vuelve){verPar(d.vuelve);return}
@@ -614,6 +685,7 @@ $("#sheet").addEventListener("keydown",e=>{
     else if(e.target.dataset.cid){e.preventDefault();e.target.blur()}
     else if(e.target.id==="np-ok"||e.target.id==="np-name"){e.preventDefault();$("#np-ok").click()}
     else if(e.target.id==="rn-name"){e.preventDefault();document.querySelector("[data-rnok]").click()}
+    else if(e.target.id==="ord-new"){e.preventDefault();document.querySelector("[data-ord-new]").click()}
     else if(e.target.id==="mv-new"){e.preventDefault();document.querySelector("[data-mvnew]").click()}
     else if(/^ed-/.test(e.target.id)){e.preventDefault();$("#ed-save").click()}
   }
@@ -644,6 +716,7 @@ document.addEventListener("click",e=>{
   if(d.par){verPar(d.par);return}
   if(d.sitio!==undefined){verSitio(d.sitio);return}
   if(d.fp!==undefined){ui.fp=d.fp;ui.fk=ui.fw=ui.fu=ui.ft=ui.fb="*";ui.q="";render();return}
+  if(d.ord!==undefined){ordenarRapido();return}
   if(d.cat){editaCats(d.cat);return}
   if(d.vuso!==undefined){ui.uso=d.vuso;ui.todos=false;render(true);return}
   if(d.usoVolver){ui.uso="";render(true);return}

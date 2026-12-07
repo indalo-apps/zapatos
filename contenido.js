@@ -1,8 +1,13 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.7.1";
+const VERSION = "1.8";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.8", [
+    "⚡ Nuevo «Ordenar rápido»: elige un sitio y toca la foto de cada par para ponerlo ahí. Vuelve a tocarla para quitarlo.",
+    "👟 Puedes filtrar por tipo (por ejemplo, solo las chanclas) y pulsar «Poner los N de esta lista» para mandarlas todas de una vez.",
+    "🔎 Por defecto solo salen los pares que aún no tienen sitio. En «Zapatos» hay un aviso con el botón para empezar."
+  ]],
   ["1.7.1", [
     "🖼️ Arreglado: las fotos de pie o en vertical se veían cortadas por arriba y por abajo; ahora se ve la foto entera y algo más grande."
   ]],
