@@ -215,7 +215,7 @@ function vistaZapatos(){
       <button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
   }
   const inst=installBannerHTML();
-  h+=(inst||avisoCopia())+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
+  h+=(inst||avisoCopia())+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Buscar zapatos" autocomplete="off" value="${esc(ui.q)}"></div>
     <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div>`;
   return h+`<div id="lista">${listaHTML()}</div>`;
 }

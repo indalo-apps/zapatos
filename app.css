@@ -205,3 +205,12 @@ details.mas label:first-of-type{margin-top:4px}
 .catlist input{flex:1 1 auto;min-width:0}
 .catlist .cfijo{margin-left:6px}
 h1#titulo{margin-bottom:6px}
+
+/* ---- 1.4.1: textos que no cabían ---- */
+.seg{flex-wrap:wrap}
+.seg button{flex:1 1 auto;white-space:nowrap;padding:0 10px}
+#ed-foto{white-space:nowrap;flex:2 1 auto}
+.buscar input::placeholder{overflow:hidden;text-overflow:ellipsis}
+nav.tabs button span{white-space:nowrap}
+.fchip{max-width:100%}
+.fchip>span,.par .datos b{min-width:0}
