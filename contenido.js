@@ -1,8 +1,11 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.6.1";
+const VERSION = "1.6.2";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.6.2", [
+    "🖼️ La foto del par se ve entera en su ficha y al editarlo, sin recortes por los lados."
+  ]],
   ["1.6.1", [
     "✖️ Cada campo de texto (nombre del par, búsqueda, color…) tiene ahora una × para borrar todo de un toque.",
     "🩹 Arreglada la banda de la barra de abajo, que a veces se quedaba a media pantalla al cerrar el teclado."
