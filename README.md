@@ -1,0 +1,33 @@
+# Zapatos · Dónde está cada par
+
+© 2026 **Carlos Moreno Otto**. Todos los derechos reservados (ver [LICENSE](LICENSE)).
+
+App para ordenar los zapatos de la casa: apuntas los sitios donde los guardas (recibidor, armarios, trastero…), añades cada par con una foto, un tipo, un color y su sitio, y lo encuentras buscando por nombre, color, tipo, persona o sitio. Cambiar un par de sitio son dos toques, con «Deshacer». Todo se guarda solo en el móvil (datos en `localStorage`, fotos reducidas en IndexedDB) y hay copia de seguridad en un archivo, con las fotos incluidas.
+
+**Versión 1.0**: primera versión.
+
+Se publica con GitHub Pages: https://indalo-apps.github.io/zapatos/
+
+Para sacar una versión nueva: subir el número en `<meta name="app-version">` (index.html) y en `VERSION` (contenido.js), añadir sus novedades en `NOVEDADES` (contenido.js) y ejecutar `node herramientas/sellar.js`, que pone la huella `?r=` de los archivos en index.html, el nombre de la caché y la lista de archivos en sw.js, y el número en `version.json`. Las pruebas fallan si algo está sin sellar. Los móviles que la tengan abierta se actualizan solos, sin cortar nada que se esté escribiendo.
+
+## Archivos
+`index.html` (la página), `app.css` (estilos), `contenido.js` (textos fijos, tipos y novedades), `app.js` (lógica), `sw.js` (sin conexión), `herramientas/` (sellado e iconos) y `tests/` (pruebas).
+
+## Pruebas
+```
+npm i playwright axe-core   (una vez)
+node tests/prueba.js
+```
+Sirve la carpeta en local y comprueba añadir, mover, buscar, quitar con deshacer, fotos, copia de seguridad y restauración, datos hostiles, sin conexión y accesibilidad (axe, claro y oscuro, con las ventanas abiertas), además de botones de 44 px y que nada se salga con la letra «Muy grande».
+
+## Autores
+Carlos Moreno Otto.
+
+## Fuentes
+Iconos y dibujos propios. No se usan tipos de letra ni librerías de terceros.
+
+## Licencia
+Todos los derechos reservados. Se permite usar la app publicada con fines personales; no se permite copiar, modificar ni distribuir el código o los contenidos sin autorización del autor. Texto completo en [LICENSE](LICENSE).
+
+## Aviso
+Esta app es una ayuda para llevar el orden de tus zapatos y puede contener errores. Los datos y las fotos están solo en tu móvil: haz copias de seguridad.

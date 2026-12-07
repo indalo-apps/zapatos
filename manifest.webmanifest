@@ -1,0 +1,23 @@
+{
+  "name": "Zapatos · Dónde está cada par",
+  "short_name": "Zapatos",
+  "description": "Apunta cada par de zapatos con su foto y el sitio de la casa donde lo guardas.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "background_color": "#17120e",
+  "theme_color": "#b9552b",
+  "lang": "es",
+  "categories": ["lifestyle", "utilities"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Añadir un par", "short_name": "Añadir", "url": "./?ir=nuevo", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]},
+    {"name": "Sitios de la casa", "short_name": "Sitios", "url": "./?ir=sitios", "icons": [{"src": "icon-192.png", "sizes": "192x192"}]}
+  ]
+}

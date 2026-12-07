@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  Zapatos · Dónde está cada par
+  © 2026 Carlos Moreno Otto. Todos los derechos reservados.
+  Prohibida la copia, modificación o distribución total o parcial sin autorización del autor.
+  https://indalo-apps.github.io/zapatos/
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="app-version" content="1.0">
+<meta name="theme-color" content="#f7f1e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17120e" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Zapatos">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<title>Zapatos · Dónde está cada par</title>
+<meta name="author" content="Carlos Moreno Otto">
+<meta name="description" content="Ordena los zapatos de tu casa: apunta cada par con su foto y el sitio donde lo guardas, y encuéntralo al momento. Autor: Carlos Moreno Otto.">
+<meta name="copyright" content="© 2026 Carlos Moreno Otto. Todos los derechos reservados.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="Zapatos">
+<meta property="og:title" content="Zapatos · Dónde está cada par">
+<meta property="og:description" content="Cada par con su foto y su sitio de la casa. Gratis, sin registrarse y sin enviar datos.">
+<meta property="og:url" content="https://indalo-apps.github.io/zapatos/">
+<meta property="og:image" content="https://indalo-apps.github.io/zapatos/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zapatos: una deportiva sobre fondo terracota y el título Dónde está cada par">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="app.css?r=3b47c709">
+</head>
+<body>
+<div id="barra-act" hidden role="status">Actualizando a la versión nueva…</div>
+<div id="aviso-guardado" role="alert" hidden><span>⚠ No se está guardando nada en este móvil.</span><button class="btn" id="exp-w">Descargar copia ahora</button></div>
+<main id="app" tabindex="-1"></main>
+<button class="fab btn primary" id="fab" hidden></button>
+<nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+<div id="sheet" hidden></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="contenido.js?r=3b47c709"></script>
+<script src="app.js?r=3b47c709"></script>
+</body>
+</html>
