@@ -277,6 +277,49 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     }
     await ctx.close(); }
 
+  // 9 · Marca: lista de fábrica, casilla para una marca nueva, filtro, búsqueda y categorías editables
+  { const { ctx, pg, errs } = await nuevo();
+    await sembrar(pg, { schema: 1, places: [{ id: "p1", name: "Recibidor" }], shoes: [{ id: "s0", name: "Par antiguo", kind: "casual", use: "diario", season: "", color: "", who: "", note: "", place: "p1", foto: false, t: 1 }] });
+    await pg.goto(URL); await pg.waitForSelector(".par");
+    eq("9 dato antiguo sin marca", (await estado(pg)).shoes[0].brand, "");
+    await pg.click("#fab"); await pg.waitForSelector("#ed-brand");
+    eq("9 163 marcas más «Sin indicar»", await pg.locator("#ed-brand option").count(), 164);
+    cierto("9 casilla de marca nueva a la vista", await pg.locator("#ed-newbrand").isVisible());
+    await pg.fill("#ed-name", "Zapato Geox"); await pg.selectOption("#ed-brand", "geox"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    eq("9 marca guardada", (await estado(pg)).shoes.find(x => x.name === "Zapato Geox").brand, "geox");
+    cierto("9 la tarjeta enseña la marca", /Geox/.test(await pg.locator('.par:has-text("Zapato Geox")').innerText()));
+    // marca nueva escrita a mano
+    await pg.click("#fab"); await pg.waitForSelector("#ed-newbrand");
+    await pg.fill("#ed-name", "Mocasín"); await pg.fill("#ed-newbrand", "Marca Ruiz"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    let e = await estado(pg); const pk = e.cats.brand.find(t => t[1] === "Marca Ruiz");
+    cierto("9 la marca nueva entra en la lista", pk); eq("9 el par la usa", e.shoes.find(x => x.name === "Mocasín").brand, pk && pk[0]); eq("9 164 marcas ahora", e.cats.brand.length, 164);
+    // la misma marca escrita distinto no se duplica; una de fábrica escrita se reutiliza
+    await pg.click("#fab"); await pg.waitForSelector("#ed-newbrand");
+    await pg.fill("#ed-name", "Otro"); await pg.fill("#ed-newbrand", "  marca ruiz "); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    await pg.click("#fab"); await pg.waitForSelector("#ed-newbrand");
+    await pg.fill("#ed-name", "Tercero"); await pg.fill("#ed-newbrand", "GEOX"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    e = await estado(pg); eq("9 sin marcas duplicadas", e.cats.brand.length, 164); eq("9 «GEOX» reutiliza Geox", e.shoes.find(x => x.name === "Tercero").brand, "geox");
+    // ficha, búsqueda y filtro
+    await pg.click('.par:has-text("Zapato Geox")'); cierto("9 la ficha dice la marca", /Marca\s*Geox/.test(await hoja(pg).innerText()));
+    eq("9 enlace a la web oficial", await pg.locator('#sheet a.btn[href^="https://www.geox.com"]').count(), 1);
+    eq("9 el enlace se abre fuera y sin opener", await pg.locator('#sheet a.btn[target="_blank"][rel~="noopener"]').count(), 1); await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    await pg.click('.par:has-text("Mocasín")'); eq("9 marca sin web propia: búsqueda en Google", await pg.locator('#sheet a.btn[href^="https://www.google.com/search?q=Marca%20Ruiz"]').count(), 1); await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    await pg.fill("#q", "ruiz"); await pg.waitForTimeout(100); eq("9 busca por marca", await pg.locator("button.par").count(), 2); await pg.fill("#q", "");
+    await fil(pg, "#f-b", "geox"); eq("9 filtra por marca", await pg.locator("button.par").count(), 2);
+    cierto("9 chip de marca", /Geox/.test(await pg.locator("#fchips").innerText()));
+    await pg.click('[data-qfall]').catch(() => {}); await pg.evaluate(() => document.querySelector('[data-quita="fb"]') && document.querySelector('[data-quita="fb"]').click()); await pg.waitForTimeout(100);
+    eq("9 sin filtro vuelven todos", await pg.locator("button.par").count(), 5);
+    // categorías: cambiar nombre y quitar
+    await pg.click('[data-tab="ajustes"]'); await pg.click('[data-cat="brand"]'); await pg.waitForSelector("#c-geox");
+    await pg.fill("#c-geox", "Geox Respira"); await pg.press("#c-geox", "Enter"); await pg.waitForTimeout(150);
+    cierto("9 renombrar marca", (await estado(pg)).cats.brand.some(t => t[0] === "geox" && t[1] === "Geox Respira"));
+    await pg.click('[data-cdel="geox"]'); await pg.waitForTimeout(150); e = await estado(pg);
+    eq("9 quitar marca deja el par «Sin indicar»", e.shoes.filter(x => x.brand === "geox").length, 0); cierto("9 los pares siguen", e.shoes.some(x => x.name === "Zapato Geox"));
+    await pg.click('#sheet [data-close].btn'); await pg.reload(); await pg.waitForSelector(".par");
+    eq("9 persiste tras recargar", (await estado(pg)).cats.brand.some(t => t[1] === "Marca Ruiz"), true);
+    cierto("9 sin errores", errs.length === 0);
+    await ctx.close(); }
+
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
   function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }
