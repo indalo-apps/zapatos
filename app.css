@@ -254,19 +254,9 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .gran img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .bienvenida .gran img{object-fit:cover}
 
-/* ---- 1.8 · Ordenar rápido ---- */
-.ord-cab{position:sticky;top:0;z-index:3;background:var(--bg);margin:0 -18px;padding:8px 18px 6px;border-bottom:1px solid var(--line)}
-.ord-cab .chips{flex-wrap:nowrap;overflow-x:auto;margin:0;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
-.ord-cab .tog{flex:none;white-space:nowrap}
-.ord-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:8px;margin:10px 0}
-.ord-par{display:flex;flex-direction:column;gap:4px;padding:6px;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;font-family:inherit;cursor:pointer;min-height:44px}
-.ord-par .ft{position:relative;aspect-ratio:1;border-radius:10px;background:var(--card2);display:grid;place-items:center;overflow:hidden;color:var(--muted)}
-.ord-par .ft img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.ord-par .ft svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.ord-par b{font-size:.82rem;line-height:1.2;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ord-par .st{font-size:.76rem;font-weight:700;line-height:1.2;color:var(--muted);overflow-wrap:anywhere}
-.ord-par.sin .st{color:var(--danger)}
-.ord-par[aria-pressed="true"]{border:2px solid var(--accent-ink);background:var(--accent-soft);padding:5px}
-.ord-par[aria-pressed="true"] .st{color:var(--accent-ink)}
-.ord-par[aria-pressed="true"] .ft::after{content:"✓";position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--btn-ink);display:grid;place-items:center;font-weight:800}
-#ord-msg:focus{outline:none}
+/* ---- 1.9 · Poner sitio a cada par ---- */
+.ord-foto{aspect-ratio:16/9;max-height:26vh;margin:4px 0 8px}
+.ord-msg:empty{display:none}
+#ord-par:focus{outline:none}
+#ord-foot{margin:0}
+#ord-foot .btn{flex:1 1 120px}

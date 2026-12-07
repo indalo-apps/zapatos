@@ -1,8 +1,13 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.8";
+const VERSION = "1.9";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.9", [
+    "👟 «Ordenar rápido» ahora va de uno en uno: ves la foto grande del par y tocas el sitio donde está. Pasa solo al siguiente.",
+    "➕ Al poner una chancla (o cualquier tipo), puedes poner de golpe todas las demás de ese tipo en el mismo sitio.",
+    "↩️ «Atrás» deshace lo último y «Saltar» deja un par para luego."
+  ]],
   ["1.8", [
     "⚡ Nuevo «Ordenar rápido»: elige un sitio y toca la foto de cada par para ponerlo ahí. Vuelve a tocarla para quitarlo.",
     "👟 Puedes filtrar por tipo (por ejemplo, solo las chanclas) y pulsar «Poner los N de esta lista» para mandarlas todas de una vez.",

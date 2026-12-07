@@ -235,7 +235,7 @@ function listaHTML(){
   if(!L.length)return `<p class="nada">${act?"Ningún par coincide con la búsqueda o los filtros.":""}</p>${act?`<p class="nada0"><button class="btn" data-qfall="1">Quitar búsqueda y filtros</button></p>`:""}`;
   const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length;
   const cab=L.length!==n?`${L.length} de ${pares(n)}`:`<b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}`;
-  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}${sin?"":`<button class="link" data-ord="1">Ordenar rápido</button>`}</p>`+L.map(tarjetaPar).join("");
+  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}</p>`+L.map(tarjetaPar).join("");
 }
 function quitaTodo(){ui.q="";ui.fp=ui.fk=ui.fw=ui.ft=ui.fu=ui.fb="*";const q=$("#q");if(q)q.value="";pintaLista()}
 function abreFiltros(){
@@ -283,12 +283,12 @@ function vistaZapatos(){
   }
   const inst=installBannerHTML();
   const sinS=S.shoes.filter(s=>!s.place).length;
-  h+=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>${pares(sinS)} sin sitio.</b> Ordénalos tocando su foto.</span><button class="btn primary" data-ord="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button></div>`:"")+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
+  h+=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>Tienes ${pares(sinS)} sin sitio.</b> Ponles su sitio uno a uno.</span><button class="btn primary" data-ord="1">Empezar</button></div>`:"")+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
     <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div>`;
   return h+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
-  let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>${S.shoes.length?`<p style="margin:0 0 12px"><button class="btn" data-ord="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button></p>`:""}`;
+  let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>${S.shoes.some(x=>!x.place)?`<p style="margin:0 0 12px"><button class="btn" data-ord="1">Poner sitio a los pares sin sitio</button></p>`:""}`;
   if(!S.places.length){
     return h+`<div class="card bienvenida"><div class="gran">${IC.sitios}</div><h2 style="margin-top:0">¿Dónde guardas los zapatos?</h2>
       <p>Apunta cada sitio de la casa: el recibidor, un armario, el trastero…</p><button class="btn primary" id="add-sitio">Apuntar mis sitios</button></div>`;
@@ -460,66 +460,62 @@ async function guardarPar(){
   else toast(`Guardado ${donde}${aviso}`,{label:"Añadir otro",fn:()=>editarPar(null,s.place)});
 }
 
-/* ----- Ordenar rápido (1.8): se elige un sitio y se toca la foto de cada par ----- */
+/* ----- Poner sitio a cada par (1.9): un par cada vez, con la foto grande y los sitios debajo ----- */
 let ORD=null;
-const ordBase=()=>S.shoes.filter(s=>!ORD.sin||!s.place||ORD.tocados.has(s.id));
-const ordLista=()=>ordBase().filter(s=>ORD.kind==="*"||s.kind===ORD.kind).sort((a,b)=>a.name.localeCompare(b.name,"es"));
+const ordCola=()=>{const o=TIPOS.map(t=>t[0]);return S.shoes.filter(s=>!s.place).sort((a,b)=>o.indexOf(a.kind)-o.indexOf(b.kind)||a.name.localeCompare(b.name,"es")).map(s=>s.id)};
 function ordenarRapido(){
-  const sin=S.shoes.some(s=>!s.place);
-  ORD={place:S.places.some(p=>p.id===UIS.ultimo)?UIS.ultimo:(S.places[0]?S.places[0].id:""),kind:"*",sin,tocados:new Set(),msg:""};
-  openSheet("Ordenar rápido",`<div id="ord-cab" class="ord-cab"></div>
-    <details class="mas" id="ord-nuevo" ${S.places.length?"":"open"}><summary>Sitio nuevo</summary>
-    <label for="ord-new">Nombre del sitio nuevo</label><div class="acciones"><input id="ord-new" type="text" maxlength="60" placeholder="Ej.: Armario del pasillo" autocomplete="off"><button class="btn" data-ord-new="1" style="flex:0 0 auto">Añadir</button></div></details>
-    <div id="ord-main"></div>`,
-    `<button class="btn primary block" id="ord-fin" data-close="1">Listo</button>`);
+  const cola=ordCola();
+  ORD={cola,pos:0,hist:[],msg:"",mas:null};
+  openSheet("Poner sitio a cada par",`<div id="ord-main"></div>`,`<div id="ord-foot" class="acciones"></div>`);
   recargaHoja=ordPinta;ordPinta();
 }
-function ordCabHTML(){
-  return `<p class="lab" id="ord-l" style="margin:0 0 4px">Van a este sitio:</p><div class="chips" role="group" aria-labelledby="ord-l">`+
-    (S.places.length?S.places.map(p=>`<button class="tog" data-ordp="${p.id}" aria-pressed="${ORD.place===p.id}">${esc(p.name)} (${delSitio(p.id).length})</button>`).join(""):`<span class="hint" style="margin:0">Primero crea un sitio, en «Sitio nuevo».</span>`)+`</div>`;
+function ordPinta(ir){
+  if(!ORD)return;const mn=$("#ord-main"),ft=$("#ord-foot");if(!mn||!ft)return;
+  while(ORD.pos<ORD.cola.length){const x=parDe(ORD.cola[ORD.pos]);if(x&&!x.place)break;ORD.pos++}
+  const s=ORD.pos<ORD.cola.length?parDe(ORD.cola[ORD.pos]):null,quedan=S.shoes.filter(x=>!x.place).length;
+  let h=`<p class="estado ord-msg" role="status">${esc(ORD.msg)}</p>`;
+  if(ORD.mas){const m=ORD.mas,n=m.n;h+=`<p style="margin:0 0 10px"><button class="btn block" data-ord-mas="1">Poner también ${n===1?"el otro par":`los otros ${n} pares`} de «${esc(tipoNombre(m.kind))}» en «${esc(nombreSitio(m.place))}»</button></p>`}
+  const atras=`<button class="btn" data-ord-atras="1" ${ORD.hist.length?"":"disabled"}><span aria-hidden="true">← </span>Atrás</button>`;
+  if(!s){
+    h+=quedan?`<div class="card hueco" id="ord-par" tabindex="-1"><h2 style="margin-top:0">Te quedan ${pares(quedan)} sin sitio</h2><p>Son los que has saltado.</p><button class="btn primary" data-ord-otra="1">Volver a verlos</button></div>`
+      :`<div class="card hueco" id="ord-par" tabindex="-1"><h2 style="margin-top:0">¡Todo ordenado!</h2><p>Todos tus pares tienen ya su sitio.</p></div>`;
+    ft.innerHTML=atras+`<button class="btn primary" data-close="1">Listo</button>`;
+  }else{
+    const f=foto(s),det=[marcaNombre(s.brand),tipoNombre(s.kind)].filter(Boolean).join(" · ");
+    h+=`<p class="cuenta"><span><b>Te quedan ${pares(quedan)} sin sitio</b></span></p>
+      <div class="gran ord-foto">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto()}</div>
+      <h3 id="ord-par" tabindex="-1" style="margin:4px 0 0;font-size:1.15rem">${esc(s.name)}</h3><p class="hint">${esc(det)}</p>
+      <p class="lab" id="ord-l">¿Dónde está este par?</p>`+
+      (S.places.length?S.places.map(p=>`<button class="op" data-ordp="${p.id}"><span>${esc(p.name)}</span></button>`).join(""):`<p class="hint">Todavía no tienes sitios. Apunta el primero aquí abajo.</p>`)+
+      `<details class="mas" ${S.places.length?"":"open"}><summary>Otro sitio (nuevo)</summary><label for="ord-new">Nombre del sitio</label><div class="acciones"><input id="ord-new" type="text" maxlength="60" placeholder="Ej.: Armario del pasillo" autocomplete="off"><button class="btn" data-ord-new="1" style="flex:0 0 auto">Poner aquí</button></div></details>`;
+    ft.innerHTML=atras+`<button class="btn" data-ord-saltar="1">Saltar<span aria-hidden="true"> →</span></button>`;
+  }
+  mn.innerHTML=h;
+  if(ir){const b=$("#sheet .sheet-body");if(b)b.scrollTop=0;const e=$("#ord-par");e&&e.focus({preventScroll:true})}
 }
-function ordMainHTML(){
-  const base=ordBase(),L=ordLista(),pl=sitio(ORD.place);
-  const kinds=TIPOS.map(([k,n])=>[k,n,base.filter(s=>s.kind===k).length]).filter(x=>x[2]||x[0]===ORD.kind);
-  let h=`<div class="tgs"><button class="tog" data-ord-sin="1" aria-pressed="${ORD.sin}">Solo los que aún no tienen sitio</button></div>`;
-  if(kinds.length>1||ORD.kind!=="*")h+=`<p class="lab" id="ord-kl" style="margin-top:6px">Tipo de zapato</p><div class="chips" role="group" aria-labelledby="ord-kl"><button class="tog" data-ordk="*" aria-pressed="${ORD.kind==="*"}">Todos (${base.length})</button>${kinds.map(([k,n,c])=>`<button class="tog" data-ordk="${k}" aria-pressed="${ORD.kind===k}">${esc(n)} (${c})</button>`).join("")}</div>`;
-  h+=`<p class="estado" id="ord-msg" role="status" tabindex="-1">${esc(ORD.msg)}</p>`;
-  if(pl&&!ORD.msg)h+=`<p class="hint">Toca la foto de cada par para ponerlo en «${esc(pl.name)}». Vuelve a tocarla para quitarlo.</p>`;
-  const mover=pl?L.filter(s=>s.place!==ORD.place):[];
-  if(mover.length>1)h+=`<p style="margin:0 0 8px"><button class="btn block" data-ord-todos="1">Poner los ${mover.length} de esta lista en «${esc(pl.name)}»</button></p>`;
-  if(!L.length)return h+(ORD.sin?`<div class="card hueco"><h2 style="margin-top:0">¡Todo ordenado!</h2><p>No queda ningún par sin sitio${ORD.kind!=="*"?" de este tipo":""}.</p><button class="btn" data-ord-sin="1">Ver también los que ya tienen sitio</button></div>`:`<p class="nada">No hay ningún par de este tipo.</p>`);
-  return h+`<div class="ord-grid">${L.map(s=>{const aqui=!!ORD.place&&s.place===ORD.place,f=foto(s),st=aqui?"✓ Aquí":(s.place?"En: "+esc(nombreSitio(s.place)):"Sin sitio");
-    return `<button class="ord-par${s.place?"":" sin"}" data-ordz="${s.id}" aria-pressed="${aqui}"><span class="ft">${f?`<img src="${f}" alt="">`:phFoto()}</span><b>${esc(s.name)}</b><span class="st">${st}</span></button>`}).join("")}</div>`;
+function ordPon(pid){
+  const s=ORD.pos<ORD.cola.length?parDe(ORD.cola[ORD.pos]):null,p=sitio(pid);if(!s||!p)return;
+  s.place=pid;UIS.ultimo=pid;saveUIS();save();
+  ORD.hist.push({ids:[s.id],pos:ORD.pos});ORD.pos++;
+  const otros=S.shoes.filter(x=>!x.place&&x.kind===s.kind&&x.id!==s.id).length;
+  ORD.msg=`✓ «${s.name}» puesto en «${p.name}».`;ORD.mas=otros?{kind:s.kind,place:pid,n:otros}:null;
+  ordPinta(true);
 }
-function ordPinta(){
-  if(!ORD)return;
-  if(ORD.place&&!sitio(ORD.place))ORD.place="";
-  const cab=$("#ord-cab"),mn=$("#ord-main");if(!cab||!mn)return;
-  // el foco vuelve al mismo botón después de repintar
-  const a=document.activeElement,K=[["ordp","data-ordp"],["ordk","data-ordk"],["ordz","data-ordz"],["ordSin","data-ord-sin"],["ordTodos","data-ord-todos"]];
-  const f=a&&a.closest&&a.closest("#ord-cab,#ord-main")?K.find(([k])=>a.dataset[k]!==undefined):null,v=f?a.dataset[f[0]]:null;
-  cab.innerHTML=ordCabHTML();mn.innerHTML=ordMainHTML();
-  const fin=$("#ord-fin");if(fin){const q=S.shoes.filter(s=>!s.place).length;fin.textContent=q?`Listo · quedan ${pares(q)} sin sitio`:"Listo"}
-  if(f){const e=$("#sheet").querySelector(`[${f[1]}="${v}"]`)||$("#ord-msg");e&&e.focus({preventScroll:true})}
+function ordMas(){
+  const m=ORD.mas;if(!m||!sitio(m.place))return;
+  const L=S.shoes.filter(x=>!x.place&&x.kind===m.kind);if(!L.length)return;
+  L.forEach(x=>{x.place=m.place});save();
+  ORD.hist.push({ids:L.map(x=>x.id),pos:ORD.pos});
+  ORD.msg=`✓ ${pares(L.length)} más puestos en «${nombreSitio(m.place)}».`;ORD.mas=null;ordPinta(true);
 }
-function ordToca(id){
-  const s=parDe(id);if(!s||!ORD)return;
-  if(!ORD.place){ORD.msg="Elige primero a qué sitio van, arriba.";ordPinta();return}
-  if(s.place===ORD.place){s.place="";ORD.msg=`«${s.name}» queda sin sitio.`}
-  else{s.place=ORD.place;ORD.msg=`✓ «${s.name}» puesto en «${nombreSitio(ORD.place)}».`}
-  ORD.tocados.add(id);UIS.ultimo=ORD.place;saveUIS();save();ordPinta();
+function ordSalta(){ORD.hist.push({ids:[],pos:ORD.pos});ORD.pos++;ORD.msg="";ORD.mas=null;ordPinta(true)}
+function ordAtras(){
+  const e=ORD.hist.pop();if(!e)return;
+  e.ids.forEach(id=>{const x=parDe(id);if(x)x.place=""});save();
+  ORD.pos=e.pos;ORD.msg=e.ids.length?"Deshecho.":"";ORD.mas=null;ordPinta(true);
 }
-function ordTodos(){
-  const pl=sitio(ORD.place);if(!pl)return;
-  const L=ordLista().filter(s=>s.place!==ORD.place);if(!L.length)return;
-  ORD.msg="";
-  conDeshacer(`${pares(L.length)} puestos en «${pl.name}»`,()=>{L.forEach(s=>{s.place=ORD.place;ORD.tocados.add(s.id)});UIS.ultimo=ORD.place;saveUIS()});
-}
-function ordNuevo(){
-  const inp=$("#ord-new"),id=nuevoSitio(inp.value);if(!id){inp.focus();return}
-  ORD.place=id;UIS.ultimo=id;saveUIS();save();inp.value="";$("#ord-nuevo").open=false;
-  ORD.msg=`Sitio «${nombreSitio(id)}» listo: toca las fotos de los pares que van ahí.`;ordPinta();
-}
+function ordOtra(){ORD.cola=ordCola();ORD.pos=0;ORD.hist=[];ORD.msg="";ORD.mas=null;ordPinta(true)}
+function ordNuevo(){const inp=$("#ord-new"),id=nuevoSitio(inp.value);if(!id){inp.focus();return}ordPon(id)}
 
 /* ----- Sitios ----- */
 function verSitio(id){
@@ -529,7 +525,7 @@ function verSitio(id){
   if(!L.length)b+=`<p class="nada">No hay ningún par aquí.</p>`;
   if(L.length)b+=L.map(tarjetaPar).join("");
   openSheet(esc(sin?"Sin sitio":p.name),b,
-    sin?`<button class="btn primary block" data-ord="1" data-first="1"><span aria-hidden="true">⚡ </span>Ordenar rápido</button>`:`<button class="btn primary block" data-addaqui="${id}" data-first="1">Añadir un par aquí</button>
+    sin?`<button class="btn primary block" data-ord="1" data-first="1">Poner sitio uno a uno</button>`:`<button class="btn primary block" data-addaqui="${id}" data-first="1">Añadir un par aquí</button>
      <div class="acciones" style="margin-top:10px"><button class="btn" data-renombrar="${id}">Cambiar nombre</button><button class="btn danger" data-quitasitio="${id}">Quitar sitio</button></div>`);
   recargaHoja=()=>verSitio(id);
 }
@@ -635,11 +631,11 @@ $("#sheet").addEventListener("click",e=>{
   if(d.qfall){quitaTodo();if($("#fil-ver"))abreFiltros();return}
   if(d.ord!==undefined){ordenarRapido();return}
   if(ORD){
-    if(d.ordp!==undefined){ORD.place=d.ordp;ORD.msg="";ordPinta();return}
-    if(d.ordk!==undefined){ORD.kind=d.ordk;ORD.msg="";ordPinta();return}
-    if(d.ordSin){ORD.sin=!ORD.sin;ORD.msg="";ordPinta();return}
-    if(d.ordz){ordToca(d.ordz);return}
-    if(d.ordTodos){ordTodos();return}
+    if(d.ordp!==undefined){ordPon(d.ordp);return}
+    if(d.ordSaltar){ordSalta();return}
+    if(d.ordAtras){ordAtras();return}
+    if(d.ordMas){ordMas();return}
+    if(d.ordOtra){ordOtra();return}
     if(d.ordNew){ordNuevo();return}
   }
   if(d.par){verPar(d.par);return}

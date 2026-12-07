@@ -444,50 +444,45 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     cierto("12 la imagen cabe en su recuadro", r.dentro); eq("12 se ve entera (contain)", r.fit, "contain");
     cierto("12 sin errores", errs.length === 0); await ctx.close(); }
 
-  // 13 (1.8): Ordenar rápido, se elige un sitio y se toca la foto
+  // 13 (1.9): poner sitio a cada par, un par cada vez
   { const { ctx, pg, errs } = await nuevo();
     const sh = (id, name, kind, place) => ({ id, name, kind, season: "", brand: "", uses: [], color: "", who: "", note: "", place, foto: false, t: 1, spot: "", fav: [] });
     await sembrar(pg, { schema: 1, places: [{ id: "p1", name: "Recibidor" }, { id: "p2", name: "Trastero" }], shoes: [sh("c1", "Chancla azul", "chanclas", ""), sh("c2", "Chancla negra", "chanclas", ""), sh("c3", "Chancla roja", "chanclas", ""), sh("c4", "Chancla verde", "chanclas", ""), sh("d1", "Deportiva blanca", "deportivas", ""), sh("d2", "Deportiva gris", "deportivas", ""), sh("d3", "Deportiva vieja", "deportivas", "p1")] });
     await pg.goto(URL); await pg.waitForSelector("h1");
     const axe = async n => { if (!axeSrc) return; await pg.waitForTimeout(600); await pg.evaluate(axeSrc); const r = await pg.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map(v => v.id + ": " + v.nodes.slice(0, 2).map(x => x.target.join(" ")).join(" | "))); eq(`13 axe ${n}`, r, []); };
     const place = async id => (await estado(pg)).shoes.find(x => x.id === id).place;
-    cierto("13 aviso de pares sin sitio", /6 pares sin sitio/.test(await pg.locator("main").innerText()));
-    await pg.click("[data-ord]"); await pg.waitForSelector(".ord-grid");
-    eq("13 solo salen los que no tienen sitio", await pg.locator(".ord-par").count(), 6);
-    eq("13 elegido el primer sitio", await pg.locator('[data-ordp="p1"]').getAttribute("aria-pressed"), "true");
-    // filtrar por tipo y tocar una foto
-    await pg.click('[data-ordk="chanclas"]'); eq("13 filtra las chanclas", await pg.locator(".ord-par").count(), 4);
-    await pg.click('[data-ordz="c1"]'); eq("13 tocar la foto la pone en el sitio", await place("c1"), "p1");
-    eq("13 el par queda marcado", await pg.locator('[data-ordz="c1"]').getAttribute("aria-pressed"), "true");
-    cierto("13 dice dónde lo ha puesto", /Chancla azul.*Recibidor/.test(await pg.locator("#ord-msg").innerText()));
-    cierto("13 el foco sigue en el par", await pg.evaluate(() => document.activeElement.dataset.ordz === "c1"));
-    eq("13 el par no desaparece de la lista", await pg.locator(".ord-par").count(), 4);
-    await pg.click('[data-ordz="c1"]'); eq("13 volver a tocarla lo quita", await place("c1"), "");
-    // todas las de la lista de golpe, y deshacer
-    await pg.click("[data-ord-todos]");
-    eq("13 las 4 chanclas, al sitio", [await place("c1"), await place("c2"), await place("c3"), await place("c4")], ["p1", "p1", "p1", "p1"]);
-    await pg.click(".toast-act"); eq("13 Deshacer devuelve las chanclas", [await place("c1"), await place("c4")], ["", ""]);
-    cierto("13 tras deshacer la hoja sigue abierta y pintada", await pg.locator(".ord-par").count() === 4);
-    await pg.click("[data-ord-todos]");
-    // otro sitio y otro tipo
-    await pg.click('[data-ordp="p2"]'); await pg.click('[data-ordk="deportivas"]');
-    cierto("13 las deportivas de Recibidor no salen (ya tienen sitio)", await pg.locator('[data-ordz="d3"]').count() === 0);
-    await pg.click('[data-ordz="d1"]'); eq("13 otro sitio", await place("d1"), "p2");
-    cierto("13 el botón final cuenta lo que queda", /quedan 1 par sin sitio/.test(await pg.locator("#ord-fin").innerText()));
-    await axe("hoja de ordenar");
-    // ver también los que ya tienen sitio
-    await pg.click("[data-ord-sin]"); cierto("13 se ven todos", await pg.locator(".ord-par").count() === 3);
-    cierto("13 dice en qué sitio está cada uno", /En: Recibidor/.test(await pg.locator('[data-ordz="d3"]').innerText()));
-    // sitio nuevo
-    await pg.click("#ord-nuevo summary"); await pg.fill("#ord-new", "Garaje"); await pg.press("#ord-new", "Enter");
-    cierto("13 sitio nuevo creado y elegido", (await estado(pg)).places.some(p => p.name === "Garaje") && /Garaje/.test(await pg.locator('[data-ordp][aria-pressed="true"]').innerText()));
-    await pg.click('[data-ordz="d2"]'); eq("13 y ya se le pueden poner pares", await nombre(await estado(pg), await place("d2")), "Garaje");
-    // medidas
+    const par = () => pg.locator("#ord-par").innerText();
+    cierto("13 aviso de pares sin sitio", /Tienes 6 pares sin sitio/.test(await pg.locator("main").innerText()));
+    await pg.click("[data-ord]"); await pg.waitForSelector("#ord-par");
+    eq("13 sale primero un par, agrupado por tipo", await par(), "Deportiva blanca");
+    cierto("13 dice cuántos quedan", /Te quedan 6 pares sin sitio/.test(await hoja(pg).innerText()));
+    eq("13 un botón por sitio", await pg.locator("[data-ordp]").count(), 2);
+    await axe("un par");
     const r = await pg.evaluate(() => ({ chicos: [...document.querySelectorAll("#sheet button,#sheet input:not([type=file]):not([hidden]),#sheet summary")].filter(x => x.offsetParent !== null).filter(x => { const b = x.getBoundingClientRect(); return b.height < 43.5 || b.width < 43.5; }).map(x => x.textContent.trim().slice(0, 30)), sale: document.documentElement.scrollWidth > innerWidth }));
     eq("13 botones de 44 px", r.chicos, []); eq("13 nada se sale", r.sale, false);
-    await pg.click("#ord-fin"); await pg.waitForSelector("#sheet", { state: "hidden" });
-    cierto("13 al cerrar, la lista ya no avisa de pares sin sitio", !/sin sitio\./.test(await pg.locator("main").innerText()) || /1 par sin sitio/.test(await pg.locator("main").innerText()));
-    await pg.reload(); cierto("13 persiste tras recargar", (await place("c4")) === "p1");
+    await pg.click('[data-ordp="p1"]'); eq("13 tocar el sitio lo guarda", await place("d1"), "p1");
+    eq("13 pasa solo al siguiente", await par(), "Deportiva gris");
+    cierto("13 confirma lo hecho", /Deportiva blanca.*Recibidor/.test(await pg.locator(".ord-msg").innerText()));
+    cierto("13 ofrece poner las demás del mismo tipo", /el otro par de «Deportivas y sneakers» en «Recibidor»/.test(await pg.locator("[data-ord-mas]").innerText()));
+    await pg.click("[data-ord-mas]"); eq("13 las demás, al mismo sitio", await place("d2"), "p1");
+    eq("13 y sigue con el siguiente tipo", await par(), "Chancla azul");
+    await pg.click("[data-ord-saltar]"); eq("13 Saltar deja el par sin sitio y pasa", [await place("c1"), await par()], ["", "Chancla negra"]);
+    await pg.click("[data-ord-atras]"); eq("13 Atrás vuelve al par saltado", await par(), "Chancla azul");
+    await pg.click('[data-ordp="p2"]'); cierto("13 ofrece las otras 3 chanclas", /los otros 3 pares/.test(await pg.locator("[data-ord-mas]").innerText()));
+    await pg.click("[data-ord-mas]");
+    cierto("13 al acabar, todo ordenado", /Todo ordenado/.test(await hoja(pg).innerText()));
+    eq("13 las chanclas, en el Trastero", [await place("c2"), await place("c3"), await place("c4")], ["p2", "p2", "p2"]);
+    await axe("todo ordenado");
+    await pg.click("[data-ord-atras]"); eq("13 Atrás deshace las 3 de golpe", [await place("c2"), await place("c4"), await place("c1")], ["", "", "p2"]);
+    eq("13 vuelve a la primera de ellas", await par(), "Chancla negra");
+    // sitio nuevo desde la misma pantalla
+    await pg.click("#sheet details summary"); await pg.fill("#ord-new", "Garaje"); await pg.press("#ord-new", "Enter");
+    const e = await estado(pg), gar = e.places.find(p => p.name === "Garaje");
+    cierto("13 sitio nuevo creado y puesto", gar && (await place("c2")) === gar.id);
+    await pg.click("[data-ord-mas]"); cierto("13 y las demás con él", (await place("c4")) === gar.id);
+    await pg.click("#sheet .sheet-foot .primary"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    cierto("13 al cerrar, la lista ya no avisa", !/sin sitio\./.test(await pg.locator("main").innerText()));
+    await pg.reload(); cierto("13 persiste tras recargar", (await place("c4")) === gar.id);
     cierto("13 sin errores", errs.length === 0); await ctx.close(); }
 
   await br.close(); srv.close();
