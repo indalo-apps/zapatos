@@ -1,8 +1,11 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.14";
+const VERSION = "1.15";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.15", [
+    "☀️ Nueva página «Hoy»: una lista con una fila por uso, con su icono y cuántos pares tienes, en lugar de recuadros sueltos."
+  ]],
   ["1.14", [
     "🧭 Nuevo icono de «Salir / diario»: una puerta con flecha, más clara que el caminante.",
     "🧹 Quitado el botón «Hoy llueve» y sus avisos: «Hoy» vuelve a ser solo elegir por uso y temporada."

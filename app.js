@@ -95,7 +95,7 @@ function vistaInicio(){
   let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="usos">`+USOS.map(([k,n])=>{
     const tot=S.shoes.filter(s=>s.uses.includes(k)),ok=tot.filter(cuadraTemp).length;
     const t=!tot.length?"Ningún par apuntado":ok?pares(ok):"Ninguno de esta época";
-    return `<button class="uso${tot.length?"":" vacio"}" data-vuso="${k}"><span class="ico" aria-hidden="true">${IC["u_"+k]||IC.zapatos}</span><b>${esc(n)}</b><span>${t}</span></button>`}).join("")+`</div>`;
+    return `<button class="uso${tot.length?"":" vacio"}" data-vuso="${k}"><span class="ico" aria-hidden="true">${IC["u_"+k]||IC.zapatos}</span><span class="tx"><b>${esc(n)}</b><span>${t}</span></span><span class="chev" aria-hidden="true">${IC.chev}</span></button>`}).join("")+`</div>`;
   return h+`<p class="nada0" style="margin-top:14px"><button class="link" data-tab="zapatos">Ver todos mis zapatos</button></p>`;
 }
 function vistaUso(k){
