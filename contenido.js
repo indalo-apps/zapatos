@@ -1,8 +1,14 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.3";
+const VERSION = "1.4";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.4", [
+    "🧭 Cada par puede tener varios usos: toca los que quieras al añadir o editar.",
+    "👟 La lista va primero: buscador, un botón «Filtros» con los filtros activos a la vista y fotos más grandes con el sitio junto al nombre.",
+    "✅ «Guardar» siempre se ve al añadir un par y «¿Dónde está?» va justo después del nombre.",
+    "🔧 Avisos más pequeños, categorías más compactas y el botón «Añadir par» ya no tapa la lista."
+  ]],
   ["1.3", [
     "⚙️ Ahora puedes cambiar las categorías: en Ajustes → Categorías, edita los tipos de zapato, los usos y las temporadas.",
     "✏️ Cambia nombres, ordénalos, quita los que no uses o añade los tuyos, con «Deshacer» si te equivocas."

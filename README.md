@@ -4,7 +4,7 @@
 
 App para ordenar los zapatos de la casa: apuntas los sitios donde los guardas (recibidor, armarios, trastero…), añades cada par con una foto, un tipo, un color y su sitio, y lo encuentras buscando por nombre, color, tipo, persona o sitio. Cambiar un par de sitio son dos toques, con «Deshacer». Todo se guarda solo en el móvil (datos en `localStorage`, fotos reducidas en IndexedDB) y hay copia de seguridad en un archivo, con las fotos incluidas.
 
-**Versión 1.3**: categorías editables (Ajustes → Categorías: tipos, usos y temporadas). **1.2**: dato «Uso» (salir, casa, trabajar, vestir, deporte, campo, playa, lluvia y frío) con filtro y búsqueda. **1.1**: categoría «Temporada» y más tipos de calzado de hombre.
+**Versión 1.4**: varios usos por par, lista primero (botón «Filtros» con chips, avisos más finos, fotos más grandes), «Guardar» fijo al añadir y categorías compactas. **1.3**: categorías editables (Ajustes → Categorías: tipos, usos y temporadas). **1.2**: dato «Uso» (salir, casa, trabajar, vestir, deporte, campo, playa, lluvia y frío) con filtro y búsqueda. **1.1**: categoría «Temporada» y más tipos de calzado de hombre.
 
 Se publica con GitHub Pages: https://indalo-apps.github.io/zapatos/
 

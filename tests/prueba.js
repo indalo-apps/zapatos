@@ -1,0 +1,283 @@
+// Pruebas automáticas de Zapatos (Playwright). Uso:
+//   npm i playwright axe-core   (una vez)   ·   node tests/prueba.js
+// Sirve la carpeta raíz en un puerto local y prueba la app en un móvil virtual.
+const http = require("http"), fs = require("fs"), path = require("path"), cp = require("child_process");
+const { chromium } = require("playwright");
+let axeSrc = ""; try { axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8"); } catch (e) {}
+const ROOT = path.join(__dirname, "..");
+const TIPOS = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
+const srv = http.createServer((q, r) => {
+  let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (f.endsWith(path.sep)) f += "index.html";
+  fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { "content-type": TIPOS[path.extname(f)] || "application/octet-stream" }); r.end(d); } });
+});
+let ok = 0, fallos = [];
+const eq = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else fallos.push(`${n}: esperado ${JSON.stringify(b)}, salió ${JSON.stringify(a)}`); };
+const cierto = (n, v) => eq(n, !!v, true);
+const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
+
+(async () => {
+  // El sellado debe estar al día
+  try { cp.execFileSync("node", [path.join(ROOT, "herramientas/sellar.js"), "--comprobar"], { stdio: "pipe" }); ok++; } catch (e) { fallos.push("sellado: " + String(e.stderr || e.message)); }
+  await new Promise(r => srv.listen(0, r));
+  const URL = `http://localhost:${srv.address().port}/`;
+  const br = await chromium.launch({ executablePath: process.env.CHROME || undefined });
+  const nuevo = async (o = {}) => {
+    const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, acceptDownloads: true, locale: "es-ES", timezoneId: "Europe/Madrid", ...o });
+    const pg = await ctx.newPage(), errs = [];
+    pg.on("pageerror", e => errs.push(e.message)); pg.on("console", m => { if (m.type() === "error" && !/favicon|404/.test(m.text())) errs.push(m.text()); });
+    pg.on("dialog", d => d.accept());
+    return { ctx, pg, errs };
+  };
+  // Siembra datos antes de la primera carga (la app guarda su estado al cerrar la página y pisaría lo escrito a mano)
+  const sembrar = (pg, datos) => pg.addInitScript(d => { if (!sessionStorage.getItem("__sembrado")) { localStorage.setItem("zapatos.v1", d); sessionStorage.setItem("__sembrado", "1"); } }, JSON.stringify(datos));
+  const estado = pg => pg.evaluate(() => JSON.parse(localStorage.getItem("zapatos.v1")));
+  // Los filtros están en una ventana: se abre, se elige y se cierra
+  const fil = async (pg, sel, v) => { await pg.click("#fil-btn"); await pg.selectOption(sel, v); await pg.keyboard.press("Escape"); await pg.waitForSelector("#sheet", { state: "hidden" }); };
+  const hoja = pg => pg.locator("#sheet .sheet");
+  const anadir = async (pg, d) => {
+    await pg.click("#fab"); await pg.waitForSelector("#ed-name");
+    if (d.foto) { await pg.setInputFiles("#ed-file", FOTO); await pg.waitForFunction(() => /Foto lista/.test(document.querySelector("#ed-msg").textContent)); }
+    if (d.name) await pg.fill("#ed-name", d.name);
+    if (d.kind) await pg.selectOption("#ed-kind", d.kind);
+    if (d.color || d.who !== undefined) await pg.evaluate(() => { document.querySelector("#ed-mas").open = true; });
+    if (d.color) await pg.fill("#ed-color", d.color);
+    if (d.place !== undefined) await pg.selectOption("#ed-place", { label: d.place });
+    if (d.nuevo) await pg.fill("#ed-newplace", d.nuevo);
+    if (d.who !== undefined) await pg.fill("#ed-who", d.who);
+    await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+  };
+
+  // 1 · carga limpia, bienvenida, sitios sugeridos
+  { const { ctx, pg, errs } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    cierto("1 sin errores", errs.length === 0);
+    cierto("1 bienvenida", /Encuentra cada par/.test(await pg.locator("main").innerText()));
+    await pg.click("#add-sitio"); await pg.click('[data-sug="Recibidor"]'); await pg.click('[data-sug="Trastero"]');
+    await pg.fill("#np-name", "Armario del pasillo"); await pg.press("#np-name", "Enter");
+    eq("1 tres sitios", (await estado(pg)).places.map(p => p.name), ["Recibidor", "Trastero", "Armario del pasillo"]);
+    await pg.fill("#np-name", "recibidor"); await pg.click("#np-ok");
+    eq("1 sin duplicados (sin distinguir mayúsculas)", (await estado(pg)).places.length, 3);
+    await pg.click('#sheet [data-close].btn');
+    await ctx.close(); }
+
+  // 2 · añadir pares con foto, mover, deshacer, buscar
+  { const { ctx, pg, errs } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    await pg.click("#add-sitio"); await pg.click('[data-sug="Recibidor"]'); await pg.click('[data-sug="Trastero"]'); await pg.click('#sheet [data-close].btn');
+    await anadir(pg, { foto: true, name: "Deportivas blancas", kind: "deportivas", color: "blanco", place: "Recibidor", who: "Carlos" });
+    await anadir(pg, { name: "Botas de monte", kind: "botas", place: "Trastero", who: "Adela" });
+    await anadir(pg, { name: "Mocasines", kind: "mocasines", nuevo: "Debajo de la cama", who: "" });
+    let s = await estado(pg);
+    eq("2 tres pares", s.shoes.length, 3); eq("2 sitio nuevo creado", s.places.length, 3);
+    cierto("2 la foto se marca", s.shoes.find(x => x.name === "Deportivas blancas").foto);
+    cierto("2 lista con foto", await pg.locator('.par img').count() === 1);
+    cierto("2 resumen", /3 pares en 3 sitios/.test(await pg.locator(".cuenta").innerText()));
+    // el último sitio se recuerda en el editor siguiente
+    await pg.click("#fab"); eq("2 sitio por defecto = el último", await pg.locator("#ed-place option:checked").innerText(), "Debajo de la cama"); await pg.keyboard.press("Escape");
+    // mover
+    await pg.click('.par:has-text("Botas de monte")'); await pg.click("[data-mover]"); await pg.click('.op:has-text("Recibidor")');
+    s = await estado(pg); const rec = s.places.find(p => p.name === "Recibidor").id;
+    eq("2 movido", s.shoes.find(x => x.name === "Botas de monte").place, rec);
+    await pg.click(".toast-act"); s = await estado(pg);
+    eq("2 deshacer el movimiento", s.shoes.find(x => x.name === "Botas de monte").place, s.places.find(p => p.name === "Trastero").id);
+    // mover a un sitio nuevo escribiéndolo
+    await pg.click('.par:has-text("Botas de monte")'); await pg.click("[data-mover]"); await pg.fill("#mv-new", "Garaje"); await pg.press("#mv-new", "Enter");
+    s = await estado(pg); eq("2 mover a sitio nuevo", nombre(s, s.shoes.find(x => x.name === "Botas de monte").place), "Garaje");
+    // buscar
+    await pg.fill("#q", "adela"); eq("2 busca por persona", await pg.locator(".par").count(), 1);
+    await pg.fill("#q", "garaje"); eq("2 busca por sitio", await pg.locator(".par").count(), 1);
+    await pg.fill("#q", "BLANCO"); eq("2 busca por color sin mayúsculas", await pg.locator(".par").count(), 1);
+    await pg.fill("#q", "zzz"); cierto("2 sin resultados", /Ningún par coincide/.test(await pg.locator("#lista").innerText()));
+    await pg.fill("#q", ""); await fil(pg, "#f-k", "botas"); eq("2 filtro por tipo", await pg.locator(".par").count(), 1);
+    await fil(pg, "#f-k", "*");
+    // temporada: se asigna a un par, se filtra y se busca
+    await pg.evaluate(() => { S.shoes[0].season = "invierno"; save(); render(true); });
+    await fil(pg, "#f-t", "invierno"); eq("2 filtro por temporada", await pg.locator(".par").count(), 1);
+    await fil(pg, "#f-t", "verano"); eq("2 temporada sin pares", await pg.locator(".par").count(), 0);
+    await fil(pg, "#f-t", "*"); await pg.fill("#q", "invierno"); eq("2 busca por temporada", await pg.locator(".par").count(), 1); await pg.fill("#q", "");
+    eq("2 temporada rara = vacía", await pg.evaluate(() => (S.shoes[0].season = "x", normalize(S).shoes[0].season)), "");
+    // uso: se asigna, se filtra y se busca
+    await pg.evaluate(() => { S.shoes[0].uses = ["trabajo"]; save(); render(true); });
+    await fil(pg, "#f-u", "trabajo"); eq("2 filtro por uso", await pg.locator(".par").count(), 1);
+    await fil(pg, "#f-u", "deporte"); eq("2 uso sin pares", await pg.locator(".par").count(), 0);
+    await fil(pg, "#f-u", "*"); await pg.fill("#q", "trabajar"); eq("2 busca por uso", await pg.locator(".par").count(), 1); await pg.fill("#q", "");
+    eq("2 uso raro = se descarta", await pg.evaluate(() => (S.shoes[0].uses = ["x", "trabajo", "trabajo"], normalize(S).shoes[0].uses)), ["trabajo"]);
+    await pg.evaluate(() => { S.shoes[0].uses = []; save(); render(true); });
+    await pg.evaluate(() => { S.shoes[0].season = ""; save(); render(true); });
+    // categorías editables (Ajustes → Categorías)
+    await pg.evaluate(() => { S.shoes[0].uses = ["trabajo"]; S.shoes[0].kind = "botas"; save(); render(true); });
+    await pg.click('[data-tab="ajustes"]'); await pg.click('[data-cat="use"]'); await pg.waitForSelector(".catlist");
+    await pg.fill('[data-cid="trabajo"]', "Oficina"); await pg.press('[data-cid="trabajo"]', "Enter");
+    eq("2 cat: renombrar uso", await pg.evaluate(() => usoNombre("trabajo")), "Oficina");
+    await pg.fill("#c-new", "Para viajar"); await pg.click("#c-add");
+    eq("2 cat: añadir uso", await pg.evaluate(() => USOS.length), 9);
+    await pg.fill("#c-new", "oficina"); await pg.click("#c-add"); eq("2 cat: no repite nombre", await pg.evaluate(() => USOS.length), 9);
+    await pg.click('[data-cdn="diario"]'); eq("2 cat: bajar uso", await pg.evaluate(() => USOS[1][0]), "diario");
+    await pg.click('[data-cdel="trabajo"]');
+    eq("2 cat: quitar uso", await pg.evaluate(() => USOS.some(t => t[0] === "trabajo")), false);
+    eq("2 cat: el par queda sin uso", (await estado(pg)).shoes[0].uses, []);
+    await pg.click(".toast-act"); eq("2 cat: deshacer quitar", await pg.evaluate(() => USOS.some(t => t[0] === "trabajo") && S.shoes[0].uses[0]), "trabajo");
+    await pg.evaluate(() => { const c = S.cats; c.kind = c.kind.filter(t => t[0] !== "otro"); S = normalize(S); });
+    eq("2 cat: «Otro» siempre existe y va el último", await pg.evaluate(() => TIPOS[TIPOS.length - 1][0]), "otro");
+    eq("2 cat: copia lleva las categorías", await pg.evaluate(() => S.cats.use.length), 9);
+    eq("2 cat: restaura con ids raros", await pg.evaluate(() => { const n = normalize({ cats: { use: [["a b!", "X"], ["a b!", "Y"], [1, "Z"], ["ok", ""]] } }); return JSON.stringify(n.cats.use); }), JSON.stringify([["ab", "X"]]));
+    await pg.click("#c-reset");
+    eq("2 cat: fábrica", await pg.evaluate(() => USOS.length + ":" + usoNombre("trabajo")), "8:Trabajar");
+    await pg.click("#sheet [data-close].btn");
+    await pg.click('[data-tab="zapatos"]');
+    await pg.evaluate(() => { S.shoes[0].uses = []; S.shoes[0].kind = "botas"; save(); render(true); });
+    await fil(pg, "#f-p", { label: "Recibidor" }); eq("2 filtro por sitio", await pg.locator(".par").count(), 1);
+    await pg.click("#fil-btn"); cierto("2 filtro de persona (hay dos)", await pg.locator("#f-w").count() === 1); await pg.keyboard.press("Escape");
+    // editar y quitar foto
+    await fil(pg, "#f-p", "*"); await pg.click('.par:has-text("Deportivas blancas")'); await pg.click("[data-editar]");
+    await pg.click("#ed-nofoto"); await pg.fill("#ed-note", "Se ensucian rápido"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    s = await estado(pg); const d = s.shoes.find(x => x.name === "Deportivas blancas"); eq("2 editar: nota", d.note, "Se ensucian rápido"); eq("2 editar: sin foto", d.foto, false);
+    // quitar un par y deshacer
+    await pg.click('.par:has-text("Mocasines")'); await pg.click("[data-quitar]"); eq("2 quitado", (await estado(pg)).shoes.length, 2);
+    await pg.click(".toast-act"); eq("2 deshacer quitar", (await estado(pg)).shoes.length, 3);
+    cierto("2 sin errores", errs.length === 0);
+    await ctx.close(); }
+
+
+  // 2b · varios usos por par, datos antiguos, avisos y Guardar a la vista
+  { const { ctx, pg, errs } = await nuevo({ viewport: { width: 375, height: 667 } });
+    await sembrar(pg, { schema: 1, places: [{ id: "a", name: "Recibidor" }], shoes: [{ id: "v1", name: "Viejo", kind: "botas", use: "campo", place: "a" }, { id: "v2", name: "Casa", kind: "casa", place: "a" }] });
+    await pg.goto(URL); await pg.waitForSelector(".par");
+    eq("2b dato antiguo «use» pasa a «uses»", await pg.evaluate(() => S.shoes.map(s => s.uses)), [["campo"], []]);
+    await pg.click("#fab"); await pg.waitForSelector("#ed-name");
+    await pg.waitForTimeout(400);
+    const g = await pg.evaluate(() => { const b = document.querySelector("#ed-save").getBoundingClientRect(); return b.bottom <= innerHeight && b.top >= 0; });
+    cierto("2b «Guardar» se ve sin desplazar (375×667)", g);
+    const orden = await pg.evaluate(() => { const y = id => document.querySelector(id).getBoundingClientRect().top; return y("#ed-place") < y("#ed-kind"); });
+    cierto("2b «¿Dónde está?» va antes que el tipo", orden);
+    await pg.fill("#ed-name", "Multiuso"); await pg.selectOption("#ed-kind", "deportivas");
+    await pg.click('[data-uso="deporte"]'); await pg.click('[data-uso="diario"]'); await pg.click('[data-uso="playa"]'); await pg.click('[data-uso="playa"]');
+    eq("2b usos marcados", await pg.evaluate(() => [...document.querySelectorAll("[data-uso][aria-pressed=true]")].map(b => b.dataset.uso)), ["diario", "deporte"]);
+    await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    eq("2b guarda varios usos", await pg.evaluate(() => S.shoes.find(s => s.name === "Multiuso").uses.sort()), ["deporte", "diario"]);
+    { const tx = await pg.locator('.par:has-text("Multiuso")').innerText(); cierto("2b la tarjeta muestra los dos usos", /Deporte/.test(tx) && /Salir \/ diario/.test(tx)); }
+    await fil(pg, "#f-u", "deporte"); eq("2b filtra por uno de los usos", await pg.locator(".par").count(), 1);
+    await fil(pg, "#f-u", "diario"); eq("2b filtra por el otro", await pg.locator(".par").count(), 1);
+    eq("2b chip del filtro activo", await pg.locator(".fchip").count(), 1);
+    eq("2b botón con la cuenta", (await pg.locator("#fil-btn").innerText()).trim(), "Filtros · 1");
+    await pg.click(".fchip"); eq("2b quitar un filtro desde su chip", await pg.locator(".par").count(), 3);
+    await fil(pg, "#f-u", "playa"); cierto("2b sin pares: sale «Quitar búsqueda y filtros»", await pg.locator("[data-qfall]").count() === 1);
+    await pg.click("[data-qfall]"); eq("2b quitar todo", await pg.locator(".par").count(), 3);
+    // editar un par con usos conserva los marcados
+    await pg.click('.par:has-text("Multiuso")'); await pg.click("[data-editar]");
+    eq("2b al editar siguen marcados", await pg.evaluate(() => document.querySelectorAll("[data-uso][aria-pressed=true]").length), 2);
+    await pg.keyboard.press("Escape");
+    cierto("2b sin errores", errs.length === 0);
+    await ctx.close(); }
+  // 2c · con 12 pares en el Pro Max caben al menos 2 pares enteros y los avisos no tapan; ✕ del aviso de instalar de 44 px
+  { const { ctx, pg } = await nuevo({ viewport: { width: 430, height: 932 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", isMobile: true });
+    const shoes = Array.from({ length: 12 }, (_, i) => ({ id: "s" + i, name: "Par " + (i + 1), kind: "casual", place: "a", uses: ["diario", "casa"], color: "blanco y azul", who: i % 2 ? "Ana" : "Carlos" }));
+    await sembrar(pg, { schema: 1, places: [{ id: "a", name: "Armario del dormitorio" }], shoes });
+    await pg.goto(URL); await pg.waitForSelector(".par");
+    const m = await pg.evaluate(() => { const tabs = document.querySelector("#tabs").getBoundingClientRect().top; const enteros = [...document.querySelectorAll(".par")].filter(e => e.getBoundingClientRect().bottom <= tabs).length; const x = document.querySelector("#ib-x").getBoundingClientRect(); return { enteros, x: [Math.round(x.width), Math.round(x.height)] }; });
+    cierto("2c al menos 3 pares enteros en la primera pantalla (430×932)", m.enteros >= 3);
+    cierto("2c ✕ del aviso de instalar de 44 px", m.x[0] >= 44 && m.x[1] >= 44);
+    await ctx.close(); }
+
+  // 3 · sitios: tarjetas, renombrar, quitar con deshacer
+  { const { ctx, pg } = await nuevo(); await sembrar(pg, { schema: 1, places: [{ id: "a", name: "Recibidor" }, { id: "b", name: "Trastero" }], shoes: [{ id: "s1", name: "Uno", kind: "botas", place: "a" }, { id: "s2", name: "Dos", kind: "casa", place: "a" }, { id: "s3", name: "Tres", kind: "otro", place: "" }] });
+    await pg.goto(URL); await pg.waitForSelector("h1"); await pg.click('[data-tab="sitios"]');
+    cierto("3 cuenta de Recibidor", /2 pares/.test(await pg.locator('[data-sitio="a"]').innerText()));
+    cierto("3 Trastero vacío", /Vacío/.test(await pg.locator('[data-sitio="b"]').innerText()));
+    cierto("3 hay «Sin sitio»", await pg.locator('[data-sitio=""]').count() === 1);
+    await pg.click('[data-sitio="a"]'); eq("3 sitio abierto muestra sus pares", await pg.locator("#sheet .par").count(), 2);
+    await pg.click("[data-renombrar]"); await pg.fill("#rn-name", "Entrada"); await pg.click("[data-rnok]");
+    eq("3 renombrado", (await estado(pg)).places[0].name, "Entrada");
+    await pg.click('[data-sitio="a"]'); await pg.click("[data-quitasitio]");
+    let s = await estado(pg); eq("3 sitio quitado", s.places.length, 1); eq("3 sus pares sin sitio", s.shoes.filter(x => !x.place).length, 3);
+    await pg.click(".toast-act"); s = await estado(pg); eq("3 deshacer", s.places.length, 2); eq("3 pares otra vez en su sitio", s.shoes.filter(x => x.place === "a").length, 2);
+    await pg.click("#fab"); await pg.fill("#np-name", "Garaje"); await pg.click("#np-ok"); await pg.keyboard.press("Escape");
+    eq("3 añadir sitio desde Sitios", (await estado(pg)).places.length, 3);
+    await ctx.close(); }
+
+  // 4 · persistencia (incluida la foto), copia de seguridad y restaurar
+  { const { ctx, pg } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    await pg.click("#add-par"); await pg.setInputFiles("#ed-file", FOTO); await pg.waitForFunction(() => /Foto lista/.test(document.querySelector("#ed-msg").textContent));
+    await pg.fill("#ed-name", "Sandalias"); await pg.fill("#ed-newplace", "Terraza"); await pg.click("#ed-save"); await pg.waitForSelector("#sheet", { state: "hidden" });
+    await pg.reload(); await pg.waitForSelector(".par");
+    await pg.waitForFunction(() => document.querySelectorAll(".par img").length === 1);
+    ok++;
+    await pg.click('[data-tab="ajustes"]');
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#exp")]);
+    const ruta = await dl.path(), copia = JSON.parse(fs.readFileSync(ruta, "utf8"));
+    eq("4 copia: app", copia.app, "zapatos"); eq("4 copia: un par", copia.shoes.length, 1); cierto("4 copia: lleva la foto", /^data:image\/jpeg;base64,/.test(Object.values(copia.fotos)[0] || ""));
+    const peso = (Object.values(copia.fotos)[0] || "").length; cierto("4 foto reducida (< 400 KB)", peso > 0 && peso < 400000);
+    // restaurar en otro navegador limpio
+    const { ctx: c2, pg: p2 } = await nuevo(); await p2.goto(URL); await p2.waitForSelector("h1"); await p2.click('[data-tab="ajustes"]');
+    await p2.setInputFiles("#impFile", ruta); await p2.waitForSelector("#toast.on");
+    await p2.click('[data-tab="zapatos"]'); await p2.waitForSelector(".par");
+    eq("4 restaurado: el par", await p2.locator(".par b").innerText(), "Sandalias");
+    cierto("4 restaurado: con su foto", await p2.locator(".par img").count() === 1);
+    await p2.reload(); await p2.waitForFunction(() => document.querySelectorAll(".par img").length === 1); ok++;
+    // archivo que no es copia
+    fs.writeFileSync("/tmp/zap-mal.json", '{"hola":1}'); await p2.click('[data-tab="ajustes"]'); await p2.setInputFiles("#impFile", "/tmp/zap-mal.json"); await p2.waitForFunction(() => /no es una copia/.test(document.querySelector("#toast").textContent));
+    cierto("4 rechaza archivo ajeno", /no es una copia/.test(await p2.locator("#toast").textContent()));
+    // borrar todo
+    await p2.click("#wipe"); cierto("4 bienvenida tras borrar", /Encuentra cada par/.test(await p2.locator("main").innerText()));
+    await p2.reload(); await p2.waitForSelector("h1"); eq("4 fotos borradas", await p2.locator(".par img").count(), 0);
+    await c2.close(); await ctx.close(); }
+
+  // 5 · datos hostiles y copias raras
+  { const { ctx, pg, errs } = await nuevo();
+    await sembrar(pg, { schema: 9, places: [{ id: "x<y>", name: "<img src=x onerror=window.__xss=1>" }, { id: "x<y>", name: "dup" }, { name: "" }, 7], shoes: [{ id: "<b>", name: "<script>window.__xss=2</script>", kind: "inventado", place: "no-existe", color: "\"'><svg onload=window.__xss=3>", foto: "si" }, { id: "<b>", name: "repetido" }, null] });
+    await pg.goto(URL); await pg.waitForSelector(".par");
+    const s = await estado(pg);
+    eq("5 normaliza", [s.places.length, (await pg.evaluate(() => window.__xss)) || 0], [1, 0]);
+    await pg.click(".par"); await pg.keyboard.press("Escape"); await pg.click('[data-tab="sitios"]');
+    eq("5 sin XSS", (await pg.evaluate(() => window.__xss)) || 0, 0);
+    eq("5 id saneado y único", await pg.evaluate(() => S.shoes.map(x => x.id)), ["b"]);
+    eq("5 tipo desconocido = otro", await pg.evaluate(() => S.shoes[0].kind), "otro");
+    cierto("5 sin errores", errs.length === 0);
+    await ctx.close(); }
+
+  // 6 · sin conexión (service worker) y actualización
+  { const { ctx, pg } = await nuevo(); await pg.goto(URL); await pg.waitForSelector("h1");
+    await pg.evaluate(() => navigator.serviceWorker.ready); await pg.waitForTimeout(800);
+    await ctx.setOffline(true); await pg.reload(); await pg.waitForSelector("h1");
+    cierto("6 abre sin conexión", /Mis zapatos/.test(await pg.locator("h1").innerText()));
+    await ctx.setOffline(false); await ctx.close(); }
+
+  // 7 · accesibilidad: axe en claro y oscuro, con las ventanas abiertas, y medidas del móvil
+  if (axeSrc) for (const esquema of ["light", "dark"]) {
+    const { ctx, pg } = await nuevo({ colorScheme: esquema });
+    await sembrar(pg, { schema: 1, places: [{ id: "a", name: "Recibidor" }, { id: "b", name: "Trastero" }], shoes: [{ id: "s1", name: "Deportivas blancas", kind: "deportivas", color: "blanco", who: "Carlos", place: "a" }, { id: "s2", name: "Botas", kind: "botas", who: "Adela", place: "b" }, { id: "s3", name: "Chanclas", kind: "sandalias", place: "" }, { id: "s4", name: "Mocasines", kind: "mocasines", place: "a" }, { id: "s5", name: "Zapatillas de casa", kind: "casa", place: "a" }] });
+    await pg.goto(URL); await pg.waitForSelector(".par"); await pg.evaluate(axeSrc);
+    const axe = async n => { const r = await pg.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map(v => v.id + ": " + v.nodes.slice(0, 2).map(x => x.target.join(" ")).join(" | "))); eq(`7 axe ${n} (${esquema})`, r, []); };
+    await axe("zapatos");
+    await pg.click(".par"); await axe("detalle"); await pg.click("[data-mover]"); await axe("mover"); await pg.keyboard.press("Escape");
+    await pg.click("#fab"); await axe("editor"); await pg.keyboard.press("Escape");
+    await pg.click('[data-tab="sitios"]'); await axe("sitios"); await pg.click('[data-sitio="a"]'); await axe("sitio"); await pg.keyboard.press("Escape");
+    await pg.click("#fab"); await axe("apuntar sitios"); await pg.keyboard.press("Escape");
+    await pg.click('[data-tab="ajustes"]'); await axe("ajustes"); await pg.click("#privacy"); await axe("privacidad"); await pg.keyboard.press("Escape");
+    // foco: al cambiar de pestaña va al título; Escape devuelve el foco al botón que abrió la ventana
+    await pg.click('[data-tab="zapatos"]'); eq("7 foco al título", await pg.evaluate(() => document.activeElement.id), "titulo");
+    await pg.focus(".par"); await pg.keyboard.press("Enter"); await pg.keyboard.press("Escape"); eq("7 foco vuelve al par", await pg.evaluate(() => document.activeElement.className), "par");
+    if (esquema === "light") {
+      // nada de menos de 44 px (salvo texto en línea) y nada que se salga, también con letra muy grande
+      for (const fs_ of ["m", "xl"]) {
+        await pg.evaluate(f => { const p = JSON.parse(localStorage.getItem("zapatos.v1.pref") || "{}"); p.fs = f; localStorage.setItem("zapatos.v1.pref", JSON.stringify(p)); }, fs_);
+        await pg.reload(); await pg.waitForSelector(".par");
+        for (const tab of ["zapatos", "sitios", "ajustes"]) {
+          await pg.click(`[data-tab="${tab}"]`);
+          const r = await pg.evaluate(() => {
+            const chicos = [...document.querySelectorAll("button,select,input:not([type=file]):not([hidden]),a.btn")].filter(e => e.offsetParent !== null && !e.closest("[hidden]")).filter(e => { const b = e.getBoundingClientRect(); return b.height < 43.5 || (b.width < 43.5 && !e.classList.contains("link")); }).map(e => (e.id || e.className || e.tagName) + ":" + Math.round(e.getBoundingClientRect().width) + "x" + Math.round(e.getBoundingClientRect().height));
+            const sale = document.documentElement.scrollWidth > innerWidth + 1;
+            return { chicos, sale };
+          });
+          eq(`7 botones de 44 px (${tab}, letra ${fs_})`, r.chicos.filter(x => !/^link/.test(x)), []); eq(`7 nada se sale (${tab}, letra ${fs_})`, r.sale, false);
+        }
+      }
+      // nombres de botones: nunca una letra pegada a una cifra
+      await pg.evaluate(() => localStorage.setItem("zapatos.v1.pref", "{}")); await pg.reload(); await pg.waitForSelector(".par");
+      const pegados = await pg.evaluate(() => [...document.querySelectorAll("button.par,button.plc")].map(b => b.innerText.replace(/\n/g, " ")).filter(t => /[A-Za-zÁÉÍÓÚáéíóúñ]\d|\d[A-Za-zÁÉÍÓÚáéíóúñ]/.test(t)));
+      eq("7 sin letras pegadas a cifras", pegados, []);
+    }
+    await ctx.close(); }
+
+  await br.close(); srv.close();
+  console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
+  function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }
+})().catch(e => { console.error(e); process.exit(2); });

@@ -10,8 +10,10 @@ const arr=v=>Array.isArray(v)?v:[];
 const uid=()=>"z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const idOK=v=>str(v).replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
 const tipoOK=k=>TIPOS.some(t=>t[0]===k)?k:"otro";
-const usoOK=k=>USOS.some(t=>t[0]===k)?k:"";
+const usosOK=l=>[...new Set(arr(l).map(str).filter(k=>USOS.some(t=>t[0]===k)))];
 const usoNombre=k=>(USOS.find(t=>t[0]===k)||["",""])[1];
+const usosTxt=s=>s.uses.map(usoNombre).filter(Boolean).join(", ");
+const usa=(s,f,id)=>f==="use"?s.uses.includes(id):s[f]===id;
 const tempOK=k=>TEMPORADAS.some(t=>t[0]===k)?k:"";
 const tempNombre=k=>(TEMPORADAS.find(t=>t[0]===k)||["",""])[1];
 const tipoNombre=k=>(TIPOS.find(t=>t[0]===k)||TIPOS[TIPOS.length-1])[1];
@@ -34,7 +36,7 @@ function normalize(o){
   const pid=new Set();
   b.places=arr(o.places).filter(isObj).map(p=>({id:idOK(p.id)||uid(),name:str(p.name).trim().slice(0,60)})).filter(p=>p.name&&!pid.has(p.id)&&pid.add(p.id));
   const sid=new Set();
-  b.shoes=arr(o.shoes).filter(isObj).map(s=>({id:idOK(s.id)||uid(),name:str(s.name).trim().slice(0,80),kind:tipoOK(s.kind),season:tempOK(s.season),use:usoOK(s.use),color:str(s.color).trim().slice(0,40),who:str(s.who).trim().slice(0,40),note:str(s.note).trim().slice(0,300),place:pid.has(str(s.place))?s.place:"",foto:s.foto===true,t:Number.isFinite(s.t)?s.t:0}))
+  b.shoes=arr(o.shoes).filter(isObj).map(s=>({id:idOK(s.id)||uid(),name:str(s.name).trim().slice(0,80),kind:tipoOK(s.kind),season:tempOK(s.season),uses:usosOK(arr(s.uses).concat(s.use?[s.use]:[])),color:str(s.color).trim().slice(0,40),who:str(s.who).trim().slice(0,40),note:str(s.note).trim().slice(0,300),place:pid.has(str(s.place))?s.place:"",foto:s.foto===true,t:Number.isFinite(s.t)?s.t:0}))
     .filter(s=>!sid.has(s.id)&&sid.add(s.id)).map(s=>{if(!s.name)s.name=tipoNombre(s.kind);return s});
   return b;
 }
@@ -66,9 +68,9 @@ function conDeshacer(msg,fn){
   const antes=JSON.stringify(S);fn();save();render();if(recargaHoja)recargaHoja();
   toast(msg,{label:"Deshacer",fn:()=>{S=normalize(JSON.parse(antes));save();render();if(recargaHoja)recargaHoja();toast("Deshecho")}});
 }
-function toast(msg,act){const t=$("#toast");t.textContent=msg;t.classList.remove("act");
+function toast(msg,act){const t=$("#toast"),sp=document.createElement("span");sp.textContent=msg;t.replaceChildren(sp);t.classList.remove("act");
   if(act){const b=document.createElement("button");b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{t.classList.remove("on");act.fn()});t.append(b);t.classList.add("act")}
-  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?6000:2600)}
+  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?4500:2600)}
 function verCmp(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 function download(name,content,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.tabIndex=-1;a.setAttribute("aria-hidden","true");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
@@ -123,20 +125,22 @@ function renderTabs(){
   const t=[["zapatos","Zapatos"],["sitios","Sitios"],["ajustes","Ajustes"]];
   $("#tabs").innerHTML=t.map(([k,l])=>`<button data-tab="${k}" ${ui.tab===k?'aria-current="page"':""}>${IC[k]}<span>${l}</span></button>`).join("");
 }
+function fabCompacto(){const f=$("#fab");if(f)f.classList.toggle("chico",scrollY>60)}
+addEventListener("scroll",fabCompacto,{passive:true});
 function renderFab(){
   const f=$("#fab");
   if(ui.tab==="ajustes"){f.hidden=true;return}
   f.hidden=false;f.id="fab";f.dataset.fab=ui.tab;
-  f.innerHTML=`${IC.mas}<span>${ui.tab==="sitios"?"Añadir sitio":"Añadir par"}</span>`;
+  const t=ui.tab==="sitios"?"Añadir sitio":"Añadir par";f.innerHTML=`${IC.mas}<span>${t}</span>`;f.setAttribute("aria-label",t);fabCompacto();
 }
 
 /* ===================== VISTAS ===================== */
 const SEP=`<span class="sr">. </span>`;
 function tarjetaPar(s){
-  const f=foto(s),det=[tipoNombre(s.kind),usoNombre(s.use),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
+  const f=foto(s),det=[tipoNombre(s.kind),usosTxt(s),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
   const donde=s.place?`<span class="donde">${IC.pin}<span>${esc(nombreSitio(s.place))}</span></span>`:`<span class="donde sin">${IC.pin}<span>Sin sitio</span></span>`;
   return `<button class="par" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
-    <span class="datos"><b>${esc(s.name)}</b>${SEP}<span class="det">${esc(det)}</span>${SEP}${donde}</span><span class="chev">${IC.chev}</span></button>`;
+    <span class="datos"><b>${esc(s.name)}</b>${SEP}${donde}${SEP}<span class="det">${esc(det)}</span></span><span class="chev">${IC.chev}</span></button>`;
 }
 function filtrados(){
   const q=norm(ui.q).split(/\s+/).filter(Boolean);
@@ -145,47 +149,74 @@ function filtrados(){
     if(ui.fk!=="*"&&s.kind!==ui.fk)return false;
     if(ui.fw!=="*"&&s.who!==ui.fw)return false;
     if(ui.ft!=="*"&&s.season!==ui.ft)return false;
-    if(ui.fu!=="*"&&s.use!==ui.fu)return false;
+    if(ui.fu!=="*"&&!s.uses.includes(ui.fu))return false;
     if(!q.length)return true;
-    const txt=norm([s.name,tipoNombre(s.kind),tempNombre(s.season),usoNombre(s.use),s.color,s.who,s.note,nombreSitio(s.place)].join(" "));
+    const txt=norm([s.name,tipoNombre(s.kind),tempNombre(s.season),usosTxt(s),s.color,s.who,s.note,nombreSitio(s.place)].join(" "));
     return q.every(w=>txt.includes(w));
   }).sort((a,b)=>a.name.localeCompare(b.name,"es"));
 }
-function listaHTML(){
-  const L=filtrados();
-  if(!L.length)return `<p class="nada">${S.shoes.length?"Ningún par coincide con la búsqueda.":""}</p>`;
-  return `<p class="estado" aria-live="polite">${pares(L.length)}${L.length!==S.shoes.length?` de ${S.shoes.length}`:""}</p>`+L.map(tarjetaPar).join("");
+const FILTROS=[["fp","Sitio"],["fk","Tipo"],["fu","Uso"],["ft","Temporada"],["fw","De quién"]];
+function nombreFiltro(k){
+  const v=ui[k];
+  if(k==="fp")return v===""?"Sin sitio":nombreSitio(v);
+  if(k==="fk")return tipoNombre(v);
+  if(k==="fu")return usoNombre(v);
+  if(k==="ft")return tempNombre(v);
+  return v;
 }
-function pintaLista(){const l=$("#lista");if(l)l.innerHTML=listaHTML()}
+const filtrosActivos=()=>FILTROS.map(f=>f[0]).filter(k=>ui[k]!=="*");
+function listaHTML(){
+  const L=filtrados(),n=S.shoes.length,act=filtrosActivos().length>0||norm(ui.q).trim()!=="";
+  if(!L.length)return `<p class="nada">${act?"Ningún par coincide con la búsqueda o los filtros.":""}</p>${act?`<p class="nada0"><button class="btn" data-qfall="1">Quitar búsqueda y filtros</button></p>`:""}`;
+  const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length;
+  const cab=L.length!==n?`${L.length} de ${pares(n)}`:`<b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}`;
+  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}</p>`+L.map(tarjetaPar).join("");
+}
+function quitaTodo(){ui.q="";ui.fp=ui.fk=ui.fw=ui.ft=ui.fu="*";const q=$("#q");if(q)q.value="";pintaLista()}
+function abreFiltros(){
+  const pers=personas(),sel=(id,tit,cl,todo,ops,val)=>`<label for="${id}">${tit}</label><select id="${id}"><option value="*">${todo}</option>${ops.map(o=>`<option value="${esc(o[0])}" ${val===o[0]?"selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
+  openSheet("Filtros",
+    sel("f-p","Sitio","fp","Todos los sitios",S.places.map(p=>[p.id,p.name]).concat([["","Sin sitio"]]),ui.fp)+
+    sel("f-k","Tipo","fk","Todos los tipos",TIPOS,ui.fk)+
+    sel("f-u","Uso","fu","Todos los usos",USOS,ui.fu)+
+    sel("f-t","Temporada","ft","Toda temporada",TEMPORADAS,ui.ft)+
+    (pers.length>1?sel("f-w","De quién","fw","Todas las personas",pers.map(p=>[p,p]),ui.fw):""),
+    `<button class="btn primary block" id="fil-ver" data-close="1" data-first="1"></button><p style="margin-top:10px"><button class="btn block" data-qfall="1">Quitar búsqueda y filtros</button></p>`);
+  pintaFiltros();
+}
+function pintaFiltros(){
+  const b=$("#fil-btn");if(!b)return;
+  const n=filtrosActivos().length;b.textContent=n?`Filtros · ${n}`:"Filtros";
+  const c=$("#fchips");if(c)c.innerHTML=filtrosActivos().map(k=>`<button class="fchip" data-quita="${k}" aria-label="Quitar el filtro ${esc(nombreFiltro(k))}"><span>${esc(nombreFiltro(k))}</span><span aria-hidden="true">✕</span></button>`).join("");
+  const v=$("#fil-ver");if(v){const L=filtrados().length;v.textContent=`Ver ${pares(L)}`}
+}
+function pintaLista(){const l=$("#lista");if(l)l.innerHTML=listaHTML();pintaFiltros()}
 function personas(){return [...new Set(S.shoes.map(s=>s.who).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"))}
 function avisoCopia(){
-  if(S.shoes.length<5)return "";
+  if(S.shoes.length<5||Date.now()-(PREF.since||0)<7*864e5)return "";
   const ult=PREF.copia||0,snooze=PREF.snooze||0;
   if(Date.now()-ult<30*864e5||Date.now()<snooze)return "";
-  return `<div class="aviso"><b>Haz una copia de seguridad.</b> Tus fotos y tus sitios están solo en este móvil; si borras los datos del navegador, se pierden.
-    <div class="row"><button class="btn primary" id="exp">Descargar copia</button><button class="btn" id="bk-later">Más tarde</button></div></div>`;
+  return `<div class="aviso fino"><span><b>Haz una copia de seguridad:</b> tus fotos solo están en este móvil.</span>
+    <button class="btn primary" id="exp">Descargar</button><button class="btn" id="bk-later">Más tarde</button></div>`;
 }
 function vistaZapatos(){
   const n=S.shoes.length;
   if(ui.fp!=="*"&&ui.fp!==""&&!sitio(ui.fp))ui.fp="*";
-  let h=`<h1 id="titulo" tabindex="-1">Mis zapatos</h1>`+installBannerHTML();
+  let h=`<h1 id="titulo" tabindex="-1">Mis zapatos</h1>`;
   if(!S.places.length&&!n){
-    return h+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div>
+    return h+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div>
       <h2 style="margin-top:0">Encuentra cada par al momento</h2>
       <p>Primero apunta los sitios de tu casa donde guardas zapatos. Después añade cada par con una foto y di en qué sitio está.</p>
       <button class="btn primary" id="add-sitio">Apuntar mis sitios</button> <button class="btn" id="add-par">Añadir un par ya</button></div>`;
   }
   if(!n){
-    return h+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Todavía no hay ningún par</h2>
+    return h+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Todavía no hay ningún par</h2>
       <p>Haz una foto a un par y elige dónde está. Los sitios ya los tienes apuntados.</p>
       <button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
   }
-  const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length,pers=personas();
-  h+=`<p class="cuenta"><span><b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}</span>${sin?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}</p>`+avisoCopia();
-  h+=`<div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
-    <div class="filtros"><div style="flex:1;min-width:0"><label class="sr" for="f-p">Filtrar por sitio</label><select id="f-p"><option value="*">Todos los sitios</option>${S.places.map(p=>`<option value="${p.id}" ${ui.fp===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}<option value="" ${ui.fp===""?"selected":""}>Sin sitio</option></select></div>
-    <div style="flex:1;min-width:0"><label class="sr" for="f-k">Filtrar por tipo</label><select id="f-k"><option value="*">Todos los tipos</option>${TIPOS.map(t=>`<option value="${t[0]}" ${ui.fk===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div></div>`;
-  h+=`<div class="filtros"><div style="flex:1;min-width:0"><label class="sr" for="f-u">Filtrar por uso</label><select id="f-u"><option value="*">Todos los usos</option>${USOS.map(t=>`<option value="${t[0]}" ${ui.fu===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div><div style="flex:1;min-width:0"><label class="sr" for="f-t">Filtrar por temporada</label><select id="f-t"><option value="*">Toda temporada</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ui.ft===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>${pers.length>1?`<div style="flex:1;min-width:0"><label class="sr" for="f-w">Filtrar por persona</label><select id="f-w"><option value="*">Todas las personas</option>${pers.map(p=>`<option value="${esc(p)}" ${ui.fw===p?"selected":""}>${esc(p)}</option>`).join("")}</select></div>`:""}</div>`;
+  const inst=installBannerHTML();
+  h+=(inst||avisoCopia())+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
+    <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div>`;
   return h+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
@@ -244,7 +275,7 @@ function render(foco){
   limpiaFiltros();
   const a=$("#app");
   a.innerHTML=ui.tab==="sitios"?vistaSitios():ui.tab==="ajustes"?vistaAjustes():vistaZapatos();
-  renderTabs();renderFab();
+  renderTabs();renderFab();pintaFiltros();
   if(foco){scrollTo(0,0);a.classList.remove("vin");void a.offsetWidth;a.classList.add("vin");const t=$("#titulo");t&&t.focus({preventScroll:true})}
   save();
 }
@@ -254,8 +285,10 @@ let lastFocus=null;
 function openSheet(title,body,foot){
   const s=$("#sheet");
   if(s.hidden)lastFocus=document.activeElement;
+  const t=$("#toast");if(t&&!$("#toast .toast-act"))t.classList.remove("on");
   s.innerHTML=`<div class="sheet-bg" data-close="1"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
-    <div class="grab" aria-hidden="true"></div><button class="xbtn" data-close="1" aria-label="Cerrar">✕</button><h2 id="sh-t">${title}</h2>${body}
+    <div class="sheet-cab"><div class="grab" aria-hidden="true"></div><button class="xbtn" data-close="1" aria-label="Cerrar">✕</button><h2 id="sh-t">${title}</h2></div>
+    <div class="sheet-body">${body}</div>
     <div class="sheet-foot">${foot||`<button class="btn primary block" data-close="1">Entendido</button>`}</div></div></div>`;
   s.hidden=false;setTimeout(()=>{const b=s.querySelector("[data-first]")||s.querySelector(".xbtn");b&&b.focus()},30);
 }
@@ -267,7 +300,7 @@ function verPar(id){
   const f=foto(s);
   openSheet(esc(s.name),`<div class="gran">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto()}</div>
     <p class="donde${s.place?"":" sin"}" style="font-size:1.05rem">${IC.pin}<span>${s.place?"Está en: ":""}${esc(nombreSitio(s.place))}</span></p>
-    <dl class="ficha"><dt>Tipo</dt><dd>${esc(tipoNombre(s.kind))}</dd>${s.use?`<dt>Uso</dt><dd>${esc(usoNombre(s.use))}</dd>`:""}${s.season?`<dt>Temporada</dt><dd>${esc(tempNombre(s.season))}</dd>`:""}${s.color?`<dt>Color</dt><dd>${esc(s.color)}</dd>`:""}${s.who?`<dt>De</dt><dd>${esc(s.who)}</dd>`:""}${s.note?`<dt>Nota</dt><dd>${esc(s.note)}</dd>`:""}</dl>`,
+    <dl class="ficha"><dt>Tipo</dt><dd>${esc(tipoNombre(s.kind))}</dd>${s.uses.length?`<dt>Uso</dt><dd>${esc(usosTxt(s))}</dd>`:""}${s.season?`<dt>Temporada</dt><dd>${esc(tempNombre(s.season))}</dd>`:""}${s.color?`<dt>Color</dt><dd>${esc(s.color)}</dd>`:""}${s.who?`<dt>De</dt><dd>${esc(s.who)}</dd>`:""}${s.note?`<dt>Nota</dt><dd>${esc(s.note)}</dd>`:""}</dl>`,
     `<button class="btn primary block" data-mover="${s.id}" data-first="1">Cambiar de sitio</button>
      <div class="acciones" style="margin-top:10px"><button class="btn" data-editar="${s.id}">Editar</button><button class="btn danger" data-quitar="${s.id}">Quitar</button></div>`);
 }
@@ -301,7 +334,7 @@ function quitarPar(id){
 let ED=null;
 function editarPar(id,lugar){
   const s=id?parDe(id):null;
-  ED={id:s?s.id:null,name:s?s.name:"",kind:s?s.kind:"deportivas",season:s?s.season:"",use:s?s.use:"",color:s?s.color:"",who:s?s.who:"",note:s?s.note:"",
+  ED={id:s?s.id:null,name:s?s.name:"",kind:s?s.kind:"",season:s?s.season:"",uses:s?s.uses.slice():[],color:s?s.color:"",who:s?s.who:"",note:s?s.note:"",
     place:s?s.place:(lugar!==undefined?lugar:(S.places.some(p=>p.id===UIS.ultimo)?UIS.ultimo:"")),newplace:"",foto:"",quitar:false,tenia:!!(s&&s.foto)};
   const pers=personas();
   openSheet(s?"Editar par":"Añadir un par",`
@@ -310,13 +343,14 @@ function editarPar(id,lugar){
     <input type="file" id="ed-file" accept="image/*" hidden>
     <p class="estado" id="ed-msg" role="status"></p>
     <label for="ed-name">Nombre (como tú lo llames)</label><input id="ed-name" type="text" maxlength="80" placeholder="Ej.: Deportivas blancas" autocomplete="off" value="${esc(ED.name)}">
-    <label for="ed-kind">Tipo</label><select id="ed-kind">${TIPOS.map(t=>`<option value="${t[0]}" ${ED.kind===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
-    <label for="ed-use">Uso</label><select id="ed-use"><option value="">Sin indicar</option>${USOS.map(t=>`<option value="${t[0]}" ${ED.use===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
-    <label for="ed-season">Temporada</label><select id="ed-season"><option value="">Sin indicar</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ED.season===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
     <label for="ed-place">¿Dónde está?</label>
     ${S.places.length?`<select id="ed-place"><option value="">Sin sitio</option>${S.places.map(p=>`<option value="${p.id}" ${ED.place===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select>
     <label for="ed-newplace">O un sitio nuevo (si no está en la lista)</label>`:`<p class="hint">Todavía no tienes sitios apuntados. Escribe el primero:</p>`}
     <input id="ed-newplace" type="text" maxlength="60" placeholder="Ej.: Armario del dormitorio" autocomplete="off">
+    <label for="ed-kind">Tipo</label><select id="ed-kind"><option value="">Elige el tipo</option>${TIPOS.map(t=>`<option value="${t[0]}" ${ED.kind===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
+    <p class="lab" id="ed-use-l">Usos (toca los que quieras)</p>
+    <div class="chips" role="group" aria-labelledby="ed-use-l">${USOS.map(t=>`<button type="button" class="tog" data-uso="${t[0]}" aria-pressed="${ED.uses.includes(t[0])}">${esc(t[1])}</button>`).join("")}</div>
+    <label for="ed-season">Temporada</label><select id="ed-season"><option value="">Sin indicar</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ED.season===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
     <details class="mas" id="ed-mas" ${(ED.color||ED.who||ED.note)?"open":""}><summary>Más datos: color, de quién, nota</summary>
     <label for="ed-color">Color (opcional)</label><input id="ed-color" type="text" maxlength="40" placeholder="Ej.: blanco y azul" autocomplete="off" value="${esc(ED.color)}">
     <label for="ed-who">De quién es (opcional)</label><input id="ed-who" type="text" maxlength="40" list="ed-pers" autocomplete="off" value="${esc(ED.who)}"><datalist id="ed-pers">${pers.map(p=>`<option value="${esc(p)}"></option>`).join("")}</datalist>
@@ -335,7 +369,8 @@ async function guardarPar(){
   const id=e.id||uid();
   let lugar=e.place;const nuevo=e.newplace.trim();
   if(nuevo)lugar=nuevoSitio(nuevo);
-  const s={id,name:e.name.trim().slice(0,80)||tipoNombre(e.kind),kind:e.kind,season:e.season,use:e.use,color:e.color.trim(),who:e.who.trim(),note:e.note.trim(),place:lugar||"",foto:previo?previo.foto:false,t:previo?previo.t:Date.now()};
+  const kind=e.kind||"otro";
+  const s={id,name:e.name.trim().slice(0,80)||(e.kind?tipoNombre(kind):"Par sin nombre"),kind,season:e.season,uses:usosOK(e.uses),color:e.color.trim(),who:e.who.trim(),note:e.note.trim(),place:lugar||"",foto:previo?previo.foto:false,t:previo?previo.t:Date.now()};
   let aviso="";
   if(e.foto){const ok=await DB.poner(id,e.foto);if(ok){FOTOS[id]=e.foto;s.foto=true}else{s.foto=false;aviso=" (no se pudo guardar la foto en este navegador)"}}
   else if(e.quitar&&previo&&previo.foto){delete FOTOS[id];DB.quitar(id);s.foto=false}
@@ -377,15 +412,15 @@ function quitarSitio(id){
 }
 
 /* ----- Categorías (tipos, usos, temporadas) ----- */
-const CATI={kind:{t:"Tipos de zapato",f:"kind",u:"el tipo",d:"«Otro»",ej:"Ej.: Mocasín de verano"},use:{t:"Usos",f:"use",u:"el uso",d:"«Sin indicar»",ej:"Ej.: Para viajar"},season:{t:"Temporadas",f:"season",u:"la temporada",d:"«Sin indicar»",ej:"Ej.: Entretiempo"}};
+const CATI={kind:{t:"Tipos de zapato",f:"kind",u:"el tipo",d:"«Otro»",ej:"Ej.: Mocasín de verano"},use:{t:"Usos",f:"use",u:"el uso",d:"«Sin indicar» (si no tienen otro uso)",ej:"Ej.: Para viajar"},season:{t:"Temporadas",f:"season",u:"la temporada",d:"«Sin indicar»",ej:"Ej.: Entretiempo"}};
 let CATK=null;
 const nuevoIdCat=()=>"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function editaCats(k,foco){
   const I=CATI[k],L=S.cats[k];CATK=k;
   const ult=L.length-1-(k==="kind"?1:0);
   openSheet(I.t,`<p class="hint">Cambia el nombre, ordénalos, quita los que no uses o añade los tuyos. Si quitas ${I.u}, los pares que lo tenían pasan a ${I.d}.</p>
-    <ul class="catlist">${L.map((t,i)=>{const n=S.shoes.filter(s=>s[I.f]===t[0]).length,fijo=k==="kind"&&t[0]==="otro";
-      return `<li><label class="sr" for="c-${t[0]}">Nombre (${pares(n)})</label><input id="c-${t[0]}" data-cid="${t[0]}" type="text" maxlength="40" autocomplete="off" value="${esc(t[1])}"><span class="cn" aria-hidden="true">${pares(n)}</span>${fijo?`<span class="cfijo hint">Siempre está</span>`:`<button class="mini" data-cup="${t[0]}" aria-label="Subir «${esc(t[1])}»" ${i===0?"disabled":""}>↑</button><button class="mini" data-cdn="${t[0]}" aria-label="Bajar «${esc(t[1])}»" ${i>=ult?"disabled":""}>↓</button><button class="mini danger" data-cdel="${t[0]}" aria-label="Quitar «${esc(t[1])}»">✕</button>`}</li>`}).join("")}</ul>
+    <ul class="catlist">${L.map((t,i)=>{const n=S.shoes.filter(s=>usa(s,I.f,t[0])).length,fijo=k==="kind"&&t[0]==="otro";
+      return `<li><label class="sr" for="c-${t[0]}">Nombre (${pares(n)})</label><input id="c-${t[0]}" data-cid="${t[0]}" type="text" maxlength="40" autocomplete="off" value="${esc(t[1])}" title="${pares(n)}">${fijo?`<span class="cfijo hint">Siempre está</span>`:`<button class="mini" data-cup="${t[0]}" aria-label="Subir «${esc(t[1])}»" ${i===0?"disabled":""}>↑</button><button class="mini" data-cdn="${t[0]}" aria-label="Bajar «${esc(t[1])}»" ${i>=ult?"disabled":""}>↓</button><button class="mini danger" data-cdel="${t[0]}" aria-label="Quitar «${esc(t[1])}»">✕</button>`}</li>`}).join("")}</ul>
     ${L.length?"":`<p class="nada">No hay ninguno. Añade el primero.</p>`}
     <label for="c-new">Añadir ${I.u}</label><div class="acciones"><input id="c-new" type="text" maxlength="40" autocomplete="off" placeholder="${I.ej}" style="flex:1;min-width:0"><button class="btn" id="c-add" style="flex:0 0 auto">Añadir</button></div>
     <p style="margin-top:14px"><button class="btn" id="c-reset">Volver a la lista de fábrica</button></p>`,
@@ -415,7 +450,7 @@ function mueveCat(k,id,dir){
 }
 function quitaCat(k,id){
   const I=CATI[k],t=S.cats[k].find(x=>x[0]===id);if(!t||(k==="kind"&&id==="otro"))return;
-  const n=S.shoes.filter(s=>s[I.f]===id).length;
+  const n=S.shoes.filter(s=>usa(s,I.f,id)).length;
   if(n&&!confirm(`¿Quitar «${t[1]}»? ${n===1?"Su par pasará":`Sus ${n} pares pasarán`} a ${I.d}.`))return;
   cambiaCats(`«${t[1]}» quitado`,k,l=>{l.splice(l.findIndex(x=>x[0]===id),1)});
 }
@@ -438,7 +473,7 @@ async function restaurar(file){
   if((S.shoes.length||S.places.length)&&!confirm(`La copia tiene ${pares(n.shoes.length)} en ${n.places.length} ${n.places.length===1?"sitio":"sitios"}. Sustituirá lo que tienes ahora. ¿Continuar?`))return;
   await DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);
   for(const s of n.shoes){const f=fotos[s.id];if(s.foto&&typeof f==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(f)&&await DB.poner(s.id,f))FOTOS[s.id]=f;else s.foto=false}
-  S=n;save();ui.fp=ui.fk=ui.fw="*";ui.q="";render();toast("Copia restaurada");
+  S=n;save();ui.fp=ui.fk=ui.fw=ui.fu=ui.ft="*";ui.q="";render();toast("Copia restaurada");
 }
 function openPrivacy(){openSheet("Privacidad",`<p>Zapatos no recoge ningún dato. No hay cuentas, ni analítica, ni publicidad, ni envío de información a nadie.</p>
   <p>Lo que apuntas (zapatos, sitios y fotos) se guarda <b>solo en este móvil</b>, en el almacenamiento del navegador. Las fotos no salen del móvil. Si borras los datos del navegador o desinstalas la app, se pierden: usa «Descargar copia» en Ajustes para conservarlos.</p>
@@ -451,6 +486,8 @@ $("#sheet").addEventListener("click",e=>{
   if(e.target.closest("#inst-now"))installNow();
   const c=e.target.closest("#inst-copy");if(c){const u=location.origin+location.pathname;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{c.textContent="✓ Enlace copiado"}).catch(()=>{c.textContent=u})}
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.uso&&ED){const i=ED.uses.indexOf(d.uso);if(i>=0)ED.uses.splice(i,1);else ED.uses.push(d.uso);b.setAttribute("aria-pressed",String(i<0));return}
+  if(d.qfall){quitaTodo();if($("#fil-ver"))abreFiltros();return}
   if(d.par){verPar(d.par);return}
   if(d.mover){moverPar(d.mover);return}
   if(d.vuelve){verPar(d.vuelve);return}
@@ -479,7 +516,7 @@ $("#sheet").addEventListener("click",e=>{
 });
 $("#sheet").addEventListener("input",e=>{
   lastType=Date.now();
-  const m={"ed-name":"name","ed-kind":"kind","ed-season":"season","ed-use":"use","ed-color":"color","ed-place":"place","ed-newplace":"newplace","ed-who":"who","ed-note":"note"}[e.target.id];
+  const m={"ed-name":"name","ed-kind":"kind","ed-season":"season","ed-color":"color","ed-place":"place","ed-newplace":"newplace","ed-who":"who","ed-note":"note"}[e.target.id];
   if(m&&ED)ED[m]=e.target.value;
 });
 $("#sheet").addEventListener("change",async e=>{
@@ -519,15 +556,18 @@ document.addEventListener("change",e=>{
 document.addEventListener("click",e=>{
   if(e.target.closest("#sheet"))return;
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
-  if(d.tab){ui.tab=d.tab;render(true);return}
+  if(d.tab){ui.tab=d.tab;$("#toast").classList.remove("on");render(true);return}
   if(d.par){verPar(d.par);return}
   if(d.sitio!==undefined){verSitio(d.sitio);return}
-  if(d.fp!==undefined){ui.fp=d.fp;ui.fk="*";ui.fw="*";ui.q="";render();return}
+  if(d.fp!==undefined){ui.fp=d.fp;ui.fk=ui.fw=ui.fu=ui.ft="*";ui.q="";render();return}
   if(d.cat){editaCats(d.cat);return}
+  if(d.quita){ui[d.quita]="*";pintaLista();return}
+  if(d.qfall){quitaTodo();return}
   if(d.fab){d.fab==="sitios"?abrirSitios():editarPar(null);return}
   if(d.fsz){PREF.fs=d.fsz;savePref();applyLook();render();document.querySelector(`[data-fsz="${d.fsz}"]`).focus();return}
   if(d.themeSet){PREF.theme=d.themeSet;savePref();applyLook();render();document.querySelector(`[data-theme-set="${d.themeSet}"]`).focus();return}
   switch(b.id){
+    case "fil-btn":abreFiltros();break;
     case "add-par":editarPar(null);break;
     case "add-sitio":abrirSitios();break;
     case "exp":case "exp-w":hacerCopia();break;
