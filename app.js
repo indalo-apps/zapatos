@@ -10,6 +10,8 @@ const arr=v=>Array.isArray(v)?v:[];
 const uid=()=>"z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const idOK=v=>str(v).replace(/[^A-Za-z0-9_-]/g,"").slice(0,40);
 const tipoOK=k=>TIPOS.some(t=>t[0]===k)?k:"otro";
+const usoOK=k=>USOS.some(t=>t[0]===k)?k:"";
+const usoNombre=k=>(USOS.find(t=>t[0]===k)||["",""])[1];
 const tempOK=k=>TEMPORADAS.some(t=>t[0]===k)?k:"";
 const tempNombre=k=>(TEMPORADAS.find(t=>t[0]===k)||["",""])[1];
 const tipoNombre=k=>(TIPOS.find(t=>t[0]===k)||TIPOS[TIPOS.length-1])[1];
@@ -20,12 +22,12 @@ function normalize(o){
   const pid=new Set();
   b.places=arr(o.places).filter(isObj).map(p=>({id:idOK(p.id)||uid(),name:str(p.name).trim().slice(0,60)})).filter(p=>p.name&&!pid.has(p.id)&&pid.add(p.id));
   const sid=new Set();
-  b.shoes=arr(o.shoes).filter(isObj).map(s=>({id:idOK(s.id)||uid(),name:str(s.name).trim().slice(0,80),kind:tipoOK(s.kind),season:tempOK(s.season),color:str(s.color).trim().slice(0,40),who:str(s.who).trim().slice(0,40),note:str(s.note).trim().slice(0,300),place:pid.has(str(s.place))?s.place:"",foto:s.foto===true,t:Number.isFinite(s.t)?s.t:0}))
+  b.shoes=arr(o.shoes).filter(isObj).map(s=>({id:idOK(s.id)||uid(),name:str(s.name).trim().slice(0,80),kind:tipoOK(s.kind),season:tempOK(s.season),use:usoOK(s.use),color:str(s.color).trim().slice(0,40),who:str(s.who).trim().slice(0,40),note:str(s.note).trim().slice(0,300),place:pid.has(str(s.place))?s.place:"",foto:s.foto===true,t:Number.isFinite(s.t)?s.t:0}))
     .filter(s=>!sid.has(s.id)&&sid.add(s.id)).map(s=>{if(!s.name)s.name=tipoNombre(s.kind);return s});
   return b;
 }
 let S=normalize(store.get(KEY,{}));
-let ui=Object.assign({tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*"},{});
+let ui=Object.assign({tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*"},{});
 let PREF=Object.assign({theme:"auto",fs:"m"},store.get(KEY+".pref",{}));
 let UIS=store.get(KEY+".ui",{});if(!isObj(UIS))UIS={};
 let saveOk=true;
@@ -118,7 +120,7 @@ function renderFab(){
 /* ===================== VISTAS ===================== */
 const SEP=`<span class="sr">. </span>`;
 function tarjetaPar(s){
-  const f=foto(s),det=[tipoNombre(s.kind),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
+  const f=foto(s),det=[tipoNombre(s.kind),usoNombre(s.use),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
   const donde=s.place?`<span class="donde">${IC.pin}<span>${esc(nombreSitio(s.place))}</span></span>`:`<span class="donde sin">${IC.pin}<span>Sin sitio</span></span>`;
   return `<button class="par" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
     <span class="datos"><b>${esc(s.name)}</b>${SEP}<span class="det">${esc(det)}</span>${SEP}${donde}</span><span class="chev">${IC.chev}</span></button>`;
@@ -130,8 +132,9 @@ function filtrados(){
     if(ui.fk!=="*"&&s.kind!==ui.fk)return false;
     if(ui.fw!=="*"&&s.who!==ui.fw)return false;
     if(ui.ft!=="*"&&s.season!==ui.ft)return false;
+    if(ui.fu!=="*"&&s.use!==ui.fu)return false;
     if(!q.length)return true;
-    const txt=norm([s.name,tipoNombre(s.kind),tempNombre(s.season),s.color,s.who,s.note,nombreSitio(s.place)].join(" "));
+    const txt=norm([s.name,tipoNombre(s.kind),tempNombre(s.season),usoNombre(s.use),s.color,s.who,s.note,nombreSitio(s.place)].join(" "));
     return q.every(w=>txt.includes(w));
   }).sort((a,b)=>a.name.localeCompare(b.name,"es"));
 }
@@ -169,7 +172,7 @@ function vistaZapatos(){
   h+=`<div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
     <div class="filtros"><div style="flex:1;min-width:0"><label class="sr" for="f-p">Filtrar por sitio</label><select id="f-p"><option value="*">Todos los sitios</option>${S.places.map(p=>`<option value="${p.id}" ${ui.fp===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}<option value="" ${ui.fp===""?"selected":""}>Sin sitio</option></select></div>
     <div style="flex:1;min-width:0"><label class="sr" for="f-k">Filtrar por tipo</label><select id="f-k"><option value="*">Todos los tipos</option>${TIPOS.map(t=>`<option value="${t[0]}" ${ui.fk===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div></div>`;
-  h+=`<div class="filtros"><div style="flex:1;min-width:0"><label class="sr" for="f-t">Filtrar por temporada</label><select id="f-t"><option value="*">Todas las temporadas</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ui.ft===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>${pers.length>1?`<div style="flex:1;min-width:0"><label class="sr" for="f-w">Filtrar por persona</label><select id="f-w"><option value="*">Todas las personas</option>${pers.map(p=>`<option value="${esc(p)}" ${ui.fw===p?"selected":""}>${esc(p)}</option>`).join("")}</select></div>`:""}</div>`;
+  h+=`<div class="filtros"><div style="flex:1;min-width:0"><label class="sr" for="f-u">Filtrar por uso</label><select id="f-u"><option value="*">Todos los usos</option>${USOS.map(t=>`<option value="${t[0]}" ${ui.fu===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div><div style="flex:1;min-width:0"><label class="sr" for="f-t">Filtrar por temporada</label><select id="f-t"><option value="*">Toda temporada</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ui.ft===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select></div>${pers.length>1?`<div style="flex:1;min-width:0"><label class="sr" for="f-w">Filtrar por persona</label><select id="f-w"><option value="*">Todas las personas</option>${pers.map(p=>`<option value="${esc(p)}" ${ui.fw===p?"selected":""}>${esc(p)}</option>`).join("")}</select></div>`:""}</div>`;
   return h+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
@@ -242,7 +245,7 @@ function verPar(id){
   const f=foto(s);
   openSheet(esc(s.name),`<div class="gran">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto()}</div>
     <p class="donde${s.place?"":" sin"}" style="font-size:1.05rem">${IC.pin}<span>${s.place?"Está en: ":""}${esc(nombreSitio(s.place))}</span></p>
-    <dl class="ficha"><dt>Tipo</dt><dd>${esc(tipoNombre(s.kind))}</dd>${s.season?`<dt>Temporada</dt><dd>${esc(tempNombre(s.season))}</dd>`:""}${s.color?`<dt>Color</dt><dd>${esc(s.color)}</dd>`:""}${s.who?`<dt>De</dt><dd>${esc(s.who)}</dd>`:""}${s.note?`<dt>Nota</dt><dd>${esc(s.note)}</dd>`:""}</dl>`,
+    <dl class="ficha"><dt>Tipo</dt><dd>${esc(tipoNombre(s.kind))}</dd>${s.use?`<dt>Uso</dt><dd>${esc(usoNombre(s.use))}</dd>`:""}${s.season?`<dt>Temporada</dt><dd>${esc(tempNombre(s.season))}</dd>`:""}${s.color?`<dt>Color</dt><dd>${esc(s.color)}</dd>`:""}${s.who?`<dt>De</dt><dd>${esc(s.who)}</dd>`:""}${s.note?`<dt>Nota</dt><dd>${esc(s.note)}</dd>`:""}</dl>`,
     `<button class="btn primary block" data-mover="${s.id}" data-first="1">Cambiar de sitio</button>
      <div class="acciones" style="margin-top:10px"><button class="btn" data-editar="${s.id}">Editar</button><button class="btn danger" data-quitar="${s.id}">Quitar</button></div>`);
 }
@@ -276,7 +279,7 @@ function quitarPar(id){
 let ED=null;
 function editarPar(id,lugar){
   const s=id?parDe(id):null;
-  ED={id:s?s.id:null,name:s?s.name:"",kind:s?s.kind:"deportivas",season:s?s.season:"",color:s?s.color:"",who:s?s.who:"",note:s?s.note:"",
+  ED={id:s?s.id:null,name:s?s.name:"",kind:s?s.kind:"deportivas",season:s?s.season:"",use:s?s.use:"",color:s?s.color:"",who:s?s.who:"",note:s?s.note:"",
     place:s?s.place:(lugar!==undefined?lugar:(S.places.some(p=>p.id===UIS.ultimo)?UIS.ultimo:"")),newplace:"",foto:"",quitar:false,tenia:!!(s&&s.foto)};
   const pers=personas();
   openSheet(s?"Editar par":"Añadir un par",`
@@ -286,6 +289,7 @@ function editarPar(id,lugar){
     <p class="estado" id="ed-msg" role="status"></p>
     <label for="ed-name">Nombre (como tú lo llames)</label><input id="ed-name" type="text" maxlength="80" placeholder="Ej.: Deportivas blancas" autocomplete="off" value="${esc(ED.name)}">
     <label for="ed-kind">Tipo</label><select id="ed-kind">${TIPOS.map(t=>`<option value="${t[0]}" ${ED.kind===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
+    <label for="ed-use">Uso</label><select id="ed-use"><option value="">Sin indicar</option>${USOS.map(t=>`<option value="${t[0]}" ${ED.use===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
     <label for="ed-season">Temporada</label><select id="ed-season"><option value="">Sin indicar</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ED.season===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
     <label for="ed-place">¿Dónde está?</label>
     ${S.places.length?`<select id="ed-place"><option value="">Sin sitio</option>${S.places.map(p=>`<option value="${p.id}" ${ED.place===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}</select>
@@ -309,7 +313,7 @@ async function guardarPar(){
   const id=e.id||uid();
   let lugar=e.place;const nuevo=e.newplace.trim();
   if(nuevo)lugar=nuevoSitio(nuevo);
-  const s={id,name:e.name.trim().slice(0,80)||tipoNombre(e.kind),kind:e.kind,season:e.season,color:e.color.trim(),who:e.who.trim(),note:e.note.trim(),place:lugar||"",foto:previo?previo.foto:false,t:previo?previo.t:Date.now()};
+  const s={id,name:e.name.trim().slice(0,80)||tipoNombre(e.kind),kind:e.kind,season:e.season,use:e.use,color:e.color.trim(),who:e.who.trim(),note:e.note.trim(),place:lugar||"",foto:previo?previo.foto:false,t:previo?previo.t:Date.now()};
   let aviso="";
   if(e.foto){const ok=await DB.poner(id,e.foto);if(ok){FOTOS[id]=e.foto;s.foto=true}else{s.foto=false;aviso=" (no se pudo guardar la foto en este navegador)"}}
   else if(e.quitar&&previo&&previo.foto){delete FOTOS[id];DB.quitar(id);s.foto=false}
@@ -397,7 +401,7 @@ $("#sheet").addEventListener("click",e=>{
 });
 $("#sheet").addEventListener("input",e=>{
   lastType=Date.now();
-  const m={"ed-name":"name","ed-kind":"kind","ed-season":"season","ed-color":"color","ed-place":"place","ed-newplace":"newplace","ed-who":"who","ed-note":"note"}[e.target.id];
+  const m={"ed-name":"name","ed-kind":"kind","ed-season":"season","ed-use":"use","ed-color":"color","ed-place":"place","ed-newplace":"newplace","ed-who":"who","ed-note":"note"}[e.target.id];
   if(m&&ED)ED[m]=e.target.value;
 });
 $("#sheet").addEventListener("change",async e=>{
@@ -427,6 +431,7 @@ document.addEventListener("change",e=>{
   if(id==="f-p"){ui.fp=e.target.value;pintaLista()}
   if(id==="f-k"){ui.fk=e.target.value;pintaLista()}
   if(id==="f-w"){ui.fw=e.target.value;pintaLista()}
+  if(id==="f-u"){ui.fu=e.target.value;pintaLista()}
   if(id==="f-t"){ui.ft=e.target.value;pintaLista()}
   if(id==="impFile"){const f=e.target.files[0];e.target.value="";f&&restaurar(f)}
 });
@@ -447,7 +452,7 @@ document.addEventListener("click",e=>{
     case "bk-later":PREF.snooze=Date.now()+7*864e5;savePref();render();break;
     case "imp":$("#impFile").click();break;
     case "privacy":openPrivacy();break;
-    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=blank();UIS={};saveUIS();ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*"};render(true);toast("Datos borrados")}break;
+    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=blank();UIS={};saveUIS();ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*"};render(true);toast("Datos borrados")}break;
     case "set-install":case "ib-how":openInstall();break;
     case "ib-x":store.set("zapatos-install-hide",1);render();break;
     case "set-nov":verNovedades(null);break;

@@ -1,8 +1,12 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.1";
+const VERSION = "1.2";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.2", [
+    "🧭 Nuevo dato «Uso» en cada par: salir, casa, trabajar, vestir, deporte, campo, playa o lluvia y frío.",
+    "🔎 Filtra la lista por uso y búscala también escribiendo el uso."
+  ]],
   ["1.1", [
     "☀️ Nueva categoría «Temporada»: verano, invierno o todo el año, en cada par.",
     "👞 Más tipos de calzado de hombre, como en las tiendas de Geox, Camper, Clarks, Timberland, Callaghan y Martinelli: sneakers, casual, náuticos, barefoot, botines, Chelsea, alpargatas, chanclas, zuecos, montaña, nieve y trabajo.",
@@ -21,5 +25,6 @@ const TIPOS = [
   ["montana", "Montaña y senderismo"], ["agua", "Botas de agua"], ["nieve", "Nieve y esquí"], ["trabajo", "De trabajo y seguridad"],
   ["otro", "Otro"]
 ];
+const USOS = [["diario", "Salir / diario"], ["casa", "Estar en casa"], ["trabajo", "Trabajar"], ["vestir", "Vestir / ocasiones"], ["deporte", "Deporte"], ["campo", "Senderismo / campo"], ["playa", "Playa y piscina"], ["lluvia", "Lluvia / frío"]];
 const TEMPORADAS = [["verano", "Verano"], ["invierno", "Invierno"], ["todo", "Todo el año"]];
 const SITIOS_SUGERIDOS = ["Recibidor", "Armario del dormitorio", "Debajo de la cama", "Zapatero del pasillo", "Armario de la entrada", "Trastero", "Garaje", "Terraza"];
