@@ -86,7 +86,7 @@ function refocoPar(id){foco(`[data-par="${id}"]`)}
 function tarjetaRes(s,uso){
   const f=foto(s),ins=[];
   if(s.fav.includes(uso))ins.push(`<span class="badge"><span aria-hidden="true">★ </span>Tu primera opción</span>`);
-  if(llueve()&&aptoLluvia(s))ins.push(`<span class="badge"><span class="ico-t">${IC.lluvia}</span>Apto para lluvia</span>`);
+  if(llueve()&&aptoLluvia(s))ins.push(`<span class="badge"><span class="ico-t">${IC.u_lluvia}</span>Apto para lluvia</span>`);
   const det=[marcaNombre(s.brand),tipoNombre(s.kind),s.color].filter(Boolean).join(" · ");
   const nm=esc(s.name);
   return `<div class="res"><button class="par grande" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
@@ -94,7 +94,7 @@ function tarjetaRes(s,uso){
 }
 function fila(s,acc,sub){const f=foto(s);
   return `<div class="fila"><button class="main" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span><span class="t"><b>${esc(s.name)}</b>${SEP}<span class="det">${sub}</span></span></button>${acc}</div>`}
-const tglLluvia=()=>`<button class="tog" data-lluvia="1" aria-pressed="${llueve()}"><span class="ico-t">${IC.lluvia}</span>Hoy llueve</button>`;
+const tglLluvia=()=>`<button class="tog" data-lluvia="1" aria-pressed="${llueve()}"><span class="ico-t">${IC.u_lluvia}</span>Hoy llueve</button>`;
 function vistaInicio(){
   let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="tgs">${tglLluvia()}</div><div class="usos">`+USOS.map(([k,n])=>{
     const tot=S.shoes.filter(s=>s.uses.includes(k)),ok=tot.filter(cuadraTemp).length;
@@ -109,11 +109,10 @@ function vistaUso(k){
   if(!todos.length)return h+`<div class="card hueco"><h2 style="margin-top:0">No tienes ningún par para «${nu}»</h2><p>Apunta un par nuevo con este uso, o añade este uso a uno que ya tengas (en su ficha, «Editar»).</p>
     <button class="btn primary" data-add-uso="${k}">Añadir un par para este uso</button> <button class="btn" data-uso-volver="1">Ver los demás usos</button></div>`;
   if(!L.length)return h+`<div class="card hueco"><h2 style="margin-top:0">Ningún par de «${nu}» es de esta época</h2><p>Tienes ${pares(todos.length)} para este uso, pero son de otra temporada.</p><button class="btn primary" data-estac="1">Ver también los de otra temporada</button></div>`;
-  const lista=ui.todos?L:L.slice(0,3);
+  const lista=L;
   h+=`<p class="cuenta" aria-live="polite"><span><b>${pares(L.length)}</b></span>${oc?`<span>${oc} de otra temporada oculto${oc===1?"":"s"}</span>`:""}</p>`;
   if(llueve())h+=L.some(aptoLluvia)?`<p class="hint">Hoy llueve: primero los aptos para lluvia.</p>`:(k!=="lluvia"?`<div class="aviso fino"><span><b>Hoy llueve</b> y ninguno de estos es apto para lluvia.</span><button class="btn" data-vuso="lluvia">Ver los de lluvia</button></div>`:"");
   h+=lista.map(s=>tarjetaRes(s,k)).join("");
-  if(L.length>3)h+=`<p class="nada0"><button class="btn block" data-ver-todos="1" aria-expanded="${ui.todos}">${ui.todos?"Ver solo los 3 primeros":`Ver los ${L.length} pares`}</button></p>`;
   return h;
 }
 function vistaHoy(){
@@ -773,7 +772,6 @@ document.addEventListener("click",e=>{
   if(d.usoVolver){ui.uso="";render(true);return}
   if(d.lluvia){UIS.lluvia=llueve()?"":hoy();saveUIS();render();foco("[data-lluvia]");return}
   if(d.estac){ui.estOff=!ui.estOff;render();foco("[data-estac]");return}
-  if(d.verTodos){ui.todos=!ui.todos;render();foco("[data-ver-todos]");return}
   if(d.addUso){editarPar(null,undefined,d.addUso);return}
   if(d.quita){ui[d.quita]="*";pintaLista();return}
   if(d.qfall){quitaTodo();return}

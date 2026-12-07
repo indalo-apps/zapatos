@@ -1,8 +1,12 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.12";
+const VERSION = "1.13";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.13", [
+    "👟 En «Hoy», al entrar en un uso salen todos los pares desde el principio, sin tener que pulsar «Ver los…».",
+    "🩹 Arreglado: el botón «Hoy llueve» mostraba la palabra «undefined» en lugar del icono."
+  ]],
   ["1.12", [
     "🎨 También las «Novedades» usan ya los iconos propios, en vez de emojis."
   ]],

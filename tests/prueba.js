@@ -353,14 +353,13 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.click('.uso[data-vuso="diario"]');
     eq("10 título del uso", await pg.locator("h1").innerText(), "Salir / diario");
     eq("10 foco al título", await pg.evaluate(() => document.activeElement.id), "titulo");
-    eq("10 solo los 3 primeros", await pg.locator(".res").count(), 3);
+    eq("10 salen todos desde el principio", await pg.locator(".res").count(), 5);
+    eq("10 ya no hay botón de ver todos", await pg.locator("[data-ver-todos]").count(), 0);
     let nombres = await pg.locator(".res .par b").allInnerTexts();
-    eq("10 orden alfabético", nombres, ["Deportivas A", "Mocasín B", "Mocasín G"]);
+    eq("10 orden alfabético", nombres, ["Deportivas A", "Mocasín B", "Mocasín G", "Náuticos E", "Zapato F"]);
     cierto("10 el sitio sale en grande con el detalle", /Recibidor · balda 2/.test(await pg.locator('.res:has-text("Deportivas A") .donde.dg').innerText()));
     cierto("10 cuenta con los ocultos por temporada", /1 de otra temporada oculto/.test(await pg.locator(".cuenta").innerText()));
-    await pg.click("[data-ver-todos]"); nombres = await pg.locator(".res .par b").allInnerTexts();
-    eq("10 ver todos: todos, por nombre", nombres.slice(-2), ["Náuticos E", "Zapato F"]); eq("10 cinco pares de esta época", nombres.length, 5);
-    await axe("resultados");
+        await axe("resultados");
     // primera opción desde la ficha: solo un par por uso
     await pg.click('.res:has-text("Mocasín G") .par'); await pg.waitForSelector("[data-fav]");
     await pg.click('[data-fav="diario"]'); eq("10 primera opción: se guarda", (await estado(pg)).shoes.find(x => x.id === "g").fav, ["diario"]);
