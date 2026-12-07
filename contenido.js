@@ -1,8 +1,13 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.9.1";
+const VERSION = "1.10";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.10", [
+    "⚡ «Ordenar rápido» ahora sirve también para el tipo, el uso y la temporada, no solo para el sitio: eliges qué poner y vas par a par con su foto.",
+    "👟 Tocas una opción y pasa solo al siguiente. Para «Uso» marcas los que valgan y pulsas «Guardar y siguiente».",
+    "➕ Si ya has puesto un dato a una chancla, puedes ponérselo de golpe a las demás chanclas pendientes."
+  ]],
   ["1.9.1", [
     "🩹 Arreglado el aviso de abajo («Movido a…» con «Deshacer»): ya no se parte en varias líneas y el botón se ve entero."
   ]],

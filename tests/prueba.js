@@ -470,7 +470,7 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.click("[data-ord-atras]"); eq("13 Atrás vuelve al par saltado", await par(), "Chancla azul");
     await pg.click('[data-ordp="p2"]'); cierto("13 ofrece las otras 3 chanclas", /los otros 3 pares/.test(await pg.locator("[data-ord-mas]").innerText()));
     await pg.click("[data-ord-mas]");
-    cierto("13 al acabar, todo ordenado", /Todo ordenado/.test(await hoja(pg).innerText()));
+    cierto("13 al acabar, todo puesto", /Todo puesto/.test(await hoja(pg).innerText()));
     eq("13 las chanclas, en el Trastero", [await place("c2"), await place("c3"), await place("c4")], ["p2", "p2", "p2"]);
     await axe("todo ordenado");
     await pg.click("[data-ord-atras]"); eq("13 Atrás deshace las 3 de golpe", [await place("c2"), await place("c4"), await place("c1")], ["", "", "p2"]);
@@ -491,6 +491,43 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     const r = await pg.evaluate(() => { const t = document.querySelector("#toast").getBoundingClientRect(), b = document.querySelector(".toast-act"), x = b.getBoundingClientRect(); return { dentro: x.left >= t.left && x.right <= t.right && b.scrollWidth <= b.clientWidth + 1, ancho: t.width, alto: t.height, btn: x.height >= 43.5 && x.width >= 43.5 }; });
     cierto("14 el botón cabe dentro del aviso", r.dentro); cierto("14 el aviso no es estrecho", r.ancho > 250); cierto("14 el aviso es de pocas líneas", r.alto < 80); cierto("14 el botón mide 44 px", r.btn);
     cierto("14 sin errores", errs.length === 0); await ctx.close(); }
+
+  // 15 (1.10): también el tipo, el uso y la temporada, con el mismo gesto
+  { const { ctx, pg, errs } = await nuevo();
+    const sh = (id, name, kind, place) => ({ id, name, kind, season: "", brand: "", uses: [], color: "", who: "", note: "", place, foto: false, t: 1, spot: "", fav: [] });
+    await sembrar(pg, { schema: 1, places: [{ id: "p1", name: "Recibidor" }], shoes: [sh("x1", "Alfa", "otro", "p1"), sh("x2", "Beta", "otro", "p1"), sh("g1", "Chancla uno", "chanclas", "p1"), sh("g2", "Chancla dos", "chanclas", "p1"), Object.assign(sh("g3", "Chancla tres", "chanclas", "p1"), { season: "verano", uses: ["playa"] })] });
+    await pg.goto(URL); await pg.waitForSelector("h1");
+    const axe = async n => { if (!axeSrc) return; await pg.waitForTimeout(600); await pg.evaluate(axeSrc); const r = await pg.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map(v => v.id + ": " + v.nodes.slice(0, 2).map(x => x.target.join(" ")).join(" | "))); eq(`15 axe ${n}`, r, []); };
+    const d = async id => (await estado(pg)).shoes.find(x => x.id === id);
+    const par = () => pg.locator("#ord-par").innerText();
+    cierto("15 sin pares sin sitio no hay aviso, pero sí el enlace", !/sin sitio\./.test(await pg.locator("main").innerText()) && await pg.locator(".cuenta [data-ord]").count() === 1);
+    await pg.click(".cuenta [data-ord]"); await pg.waitForSelector("[data-ord-c]");
+    const menu = await hoja(pg).innerText();
+    cierto("15 el menú ofrece las cuatro cosas", /Sitio/.test(menu) && /Tipo/.test(menu) && /Uso/.test(menu) && /Temporada/.test(menu));
+    cierto("15 el menú cuenta lo pendiente", /2 pares sin tipo/.test(menu) && /4 pares sin temporada/.test(menu) && /4 pares sin uso/.test(menu));
+    cierto("15 sitio, sin nada pendiente, queda desactivado", await pg.locator('[data-ord-c="place"]').isDisabled());
+    // tipo
+    await pg.click('[data-ord-c="kind"]'); eq("15 primer par sin tipo", await par(), "Alfa");
+    await axe("tipo");
+    await pg.click('[data-ordp="botas"]'); eq("15 el tipo se guarda", (await d("x1")).kind, "botas"); eq("15 y pasa al siguiente", await par(), "Beta");
+    await pg.click('[data-ordp="sandalias"]'); cierto("15 al acabar, todo puesto", /Todo puesto/.test(await hoja(pg).innerText()));
+    // temporada con oferta por tipo
+    await pg.click("#ord-main [data-ord-menu]"); await pg.click('[data-ord-c="season"]');
+    eq("15 primero Alfa (botas)", await par(), "Alfa"); await pg.click('[data-ordp="invierno"]'); eq("15 temporada guardada", (await d("x1")).season, "invierno");
+    await pg.click('[data-ordp="verano"]'); eq("15 Beta, verano", (await d("x2")).season, "verano");
+    eq("15 ahora la primera chancla", await par(), "Chancla dos");
+    await pg.click('[data-ordp="verano"]'); cierto("15 ofrece la otra chancla pendiente", /el otro par de «Chanclas y piscina» como «Verano»/.test(await pg.locator("[data-ord-mas]").innerText()));
+    await pg.click("[data-ord-mas]"); eq("15 la otra chancla, también", (await d("g1")).season, "verano");
+    await pg.click("[data-ord-atras]"); eq("15 Atrás la deja como estaba", [(await d("g1")).season, (await d("g2")).season], ["", "verano"]);
+    // uso (varios)
+    await pg.click("#ord-main [data-ord-menu]"); await pg.click('[data-ord-c="use"]');
+    const nom = await par(); await axe("uso");
+    cierto("15 sin marcar no se puede guardar", await pg.locator("[data-ord-sig]").isDisabled());
+    await pg.click('[data-ord-u="diario"]'); await pg.click('[data-ord-u="casa"]');
+    eq("15 se marcan los dos", [await pg.locator('[data-ord-u="diario"]').getAttribute("aria-pressed"), await pg.locator('[data-ord-u="casa"]').getAttribute("aria-pressed")], ["true", "true"]);
+    await pg.click("[data-ord-sig]"); const primero = (await estado(pg)).shoes.find(x => x.name === nom);
+    eq("15 los usos se guardan", primero.uses.sort(), ["casa", "diario"]); cierto("15 pasa al siguiente", (await par()) !== nom);
+    await pg.click("[data-ord-saltar]"); cierto("15 sin errores", errs.length === 0); await ctx.close(); }
 
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
