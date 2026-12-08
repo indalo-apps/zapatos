@@ -2,8 +2,8 @@
 // Service worker de Zapatos: permite usarla sin conexión.
 // CACHE y PRECACHE los escribe «node herramientas/sellar.js» a partir del contenido de los archivos:
 // al cambiar algo cambia el nombre de la caché y se borra la anterior.
-const CACHE = "zapatos-1.15-8536450b";
-const PRECACHE = ["./","index.html","app.css?r=651d28f0","contenido.js?r=651d28f0","app.js?r=651d28f0","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
+const CACHE = "zapatos-1.16-1d1b925f";
+const PRECACHE = ["./","index.html","app.css?r=67d58c40","contenido.js?r=67d58c40","app.js?r=67d58c40","manifest.webmanifest","apple-touch-icon.png","icon-192.png","icon-512.png","icon-152.png","icon-167.png","icon-maskable-512.png","favicon-32.png"];
 const CRITICOS = n => n === "./" || n === "index.html" || /^(app\.css|contenido\.js|app\.js)\?r=/.test(n);
 
 self.addEventListener("install", e => {

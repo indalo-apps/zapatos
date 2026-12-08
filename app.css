@@ -283,3 +283,31 @@ input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-sea
 .ord-dos .op{margin:0}
 .op:disabled{opacity:.6;cursor:default}
 .op b{font-size:1.05rem}
+
+/* ---- 1.16 · cabecera oscura, cuadrícula y siluetas ---- */
+:root{--osc:#2b2118;--osc-t:#f3e9dc;--osc-m:#d9c9b6;--osc-c:#3a2e24;--osc-l:#6a5848}
+:root[data-theme="dark"]{--osc:#3d3025;--osc-c:#2a2018;--osc-l:#6a5848}
+h1,.cab-num b{font-family:ui-serif,"New York",Georgia,serif}
+.cab-osc{margin:-18px -16px 12px;padding:calc(18px + var(--safe-t)) 16px 22px;background:var(--osc);color:var(--osc-t);border-radius:0 0 28px 28px}
+.cab-osc h1#titulo{margin:0;font-size:2.4rem;line-height:1.05;color:var(--osc-t)}
+.cab-fila{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.cab-num{margin:0;text-align:right;line-height:1.1;display:flex;flex-direction:column}
+.cab-num b{font-size:2.1rem;font-weight:700}
+.cab-num span{font-size:.8rem;color:var(--osc-m)}
+.cab-osc .buscafila{margin:14px 0 10px}
+.cab-osc .buscar input{background:var(--osc-c);border-color:var(--osc-l);color:var(--osc-t)}
+.cab-osc .buscar input::placeholder{color:var(--osc-m);opacity:1}
+.cab-osc .buscar svg{stroke:var(--osc-m)}
+.cab-osc .btn{background:var(--osc-c);border-color:var(--osc-l);color:var(--osc-t)}
+.cab-osc .fchip{background:var(--osc-c);border-color:var(--osc-m);color:var(--osc-t)}
+.cuad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 0}
+.par.tg{flex-direction:column;align-items:stretch;gap:0;padding:0;margin:0;min-height:0;overflow:hidden;border-radius:20px;border-color:var(--line);box-shadow:0 4px 14px rgba(60,40,20,.12)}
+.par.tg .foto{width:100%;height:150px;border-radius:0}
+.par.tg .foto .sil{width:62%;height:62%}
+.par.tg .datos{padding:10px 12px 12px;gap:2px}
+.par.tg .datos b{font-size:.95rem;line-height:1.25}
+.par.tg .donde{font-size:.82rem}
+.par.tg .datos .det{font-size:.8rem}
+.sil{stroke-width:2.4}
+.par .foto .sil,.gran .sil,.plc .tira .sil{width:76%;height:76%;fill:none}
+@media (min-width:480px){.par.tg .foto{height:190px}}

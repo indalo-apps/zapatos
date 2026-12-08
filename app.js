@@ -86,11 +86,11 @@ function tarjetaRes(s,uso){
   if(s.fav.includes(uso))ins.push(`<span class="badge"><span aria-hidden="true">★ </span>Tu primera opción</span>`);
   const det=[marcaNombre(s.brand),tipoNombre(s.kind),s.color].filter(Boolean).join(" · ");
   const nm=esc(s.name);
-  return `<div class="res"><button class="par grande" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
+  return `<div class="res"><button class="par grande" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span>
     <span class="datos"><b>${nm}</b>${SEP}${dondeHTML(s,true)}${ins.length?SEP+`<span class="insig">${ins.join(" ")}</span>`:""}${SEP}<span class="det">${esc(det)}</span></span><span class="chev">${IC.chev}</span></button></div>`;
 }
 function fila(s,acc,sub){const f=foto(s);
-  return `<div class="fila"><button class="main" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span><span class="t"><b>${esc(s.name)}</b>${SEP}<span class="det">${sub}</span></span></button>${acc}</div>`}
+  return `<div class="fila"><button class="main" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span><span class="t"><b>${esc(s.name)}</b>${SEP}<span class="det">${sub}</span></span></button>${acc}</div>`}
 function vistaInicio(){
   let h=`<p class="sub">¿Para qué son los zapatos que buscas?</p><div class="usos">`+USOS.map(([k,n])=>{
     const tot=S.shoes.filter(s=>s.uses.includes(k)),ok=tot.filter(cuadraTemp).length;
@@ -203,7 +203,17 @@ const IC={
   caja:`<svg ${SVGA}><path d="M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8"/></svg>`,
   imagen:`<svg ${SVGA}><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-8 8"/></svg>`
 };
-const phFoto=()=>IC.zapatos;
+const SIL={
+  sneaker:`<path d="M8 44V36Q8 33 11 32L30 28Q36 24 40 16L50 20Q56 28 70 30Q90 32 93 42V46Q93 48 90 48H11Q8 48 8 44Z"/><path d="M8 42H93M42 22l4 6M48 24l4 6"/>`,
+  boot:`<path d="M22 6H46V30Q46 34 52 36L82 42Q90 44 90 50V52Q90 54 88 54H18Q16 54 16 52Z"/><path d="M16 48H90M24 16H46"/>`,
+  sandal:`<path d="M6 46Q6 42 12 42H90Q96 42 94 47Q92 52 86 52H14Q6 52 6 46Z"/><path d="M30 42Q42 20 56 42M62 42Q70 28 80 42"/>`,
+  loafer:`<path d="M8 46V38Q8 34 14 33L36 30Q44 28 50 22Q60 22 72 30Q92 34 93 44V48H10Q8 48 8 46Z"/><path d="M8 46H93M52 28q6 6 14 4"/>`
+};
+// Qué silueta dibuja cada tipo cuando el par no tiene foto
+const SIL_DE={deportivas:"sneaker",casual:"sneaker",barefoot:"sneaker",vestir:"loafer",mocasines:"loafer",nauticos:"loafer",alpargatas:"loafer",zuecos:"loafer",casa:"loafer",
+  botines:"boot",botas:"boot",montana:"boot",agua:"boot",nieve:"boot",trabajo:"boot",sandalias:"sandal",chanclas:"sandal"};
+const silueta=k=>`<svg viewBox="0 0 100 60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="sil">${SIL[SIL_DE[k]||"sneaker"]}</svg>`;
+const phFoto=s=>s&&s.kind?silueta(s.kind):IC.zapatos;
 function renderTabs(){
   const t=[["hoy","Hoy"],["zapatos","Zapatos"],["sitios","Sitios"],["ajustes","Ajustes"]];
   $("#tabs").innerHTML=t.map(([k,l])=>`<button data-tab="${k}" ${ui.tab===k?'aria-current="page"':""}>${IC[k]}<span>${l}</span></button>`).join("");
@@ -222,8 +232,13 @@ const SEP=`<span class="sr">. </span>`;
 function tarjetaPar(s){
   const f=foto(s),det=[marcaNombre(s.brand),tipoNombre(s.kind),usosTxt(s),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
   const donde=dondeHTML(s,false);
-  return `<button class="par" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto()}</span>
+  return `<button class="par" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span>
     <span class="datos"><b>${esc(s.name)}</b>${SEP}${donde}${SEP}<span class="det">${esc(det)}</span></span><span class="chev">${IC.chev}</span></button>`;
+}
+function tarjetaGrid(s){
+  const f=foto(s),det=[marcaNombre(s.brand),tipoNombre(s.kind),usosTxt(s),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
+  return `<button class="par tg" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span>
+    <span class="datos"><b>${esc(s.name)}</b>${SEP}${dondeHTML(s,false)}${SEP}<span class="det">${esc(det)}</span></span></button>`;
 }
 function filtrados(){
   const q=norm(ui.q).split(/\s+/).filter(Boolean);
@@ -255,7 +270,7 @@ function listaHTML(){
   if(!L.length)return `<p class="nada">${act?"Ningún par coincide con la búsqueda o los filtros.":""}</p>${act?`<p class="nada0"><button class="btn" data-qfall="1">Quitar búsqueda y filtros</button></p>`:""}`;
   const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length;
   const cab=L.length!==n?`${L.length} de ${pares(n)}`:`<b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}`;
-  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}<button class="link" data-ord="">Ordenar rápido</button></p>`+L.map(tarjetaPar).join("");
+  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}<button class="link" data-ord="">Ordenar rápido</button></p>`+`<div class="cuad">${L.map(tarjetaGrid).join("")}</div>`;
 }
 function quitaTodo(){ui.q="";ui.fp=ui.fk=ui.fw=ui.ft=ui.fu=ui.fb="*";const q=$("#q");if(q)q.value="";pintaLista()}
 function abreFiltros(){
@@ -289,7 +304,8 @@ function avisoCopia(){
 function vistaZapatos(){
   const n=S.shoes.length;
   if(ui.fp!=="*"&&ui.fp!==""&&!sitio(ui.fp))ui.fp="*";
-  let h=`<h1 id="titulo" tabindex="-1">Mis zapatos</h1>`;
+  const usadosC=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size;
+  let h=n?`<div class="cab-osc"><div class="cab-fila"><h1 id="titulo" tabindex="-1">Mis zapatos</h1><p class="cab-num"><b>${n}</b><span>${n===1?"par":"pares"} en ${usadosC} ${usadosC===1?"sitio":"sitios"}</span></p></div>`:`<h1 id="titulo" tabindex="-1">Mis zapatos</h1>`;
   if(!S.places.length&&!n){
     return h+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div>
       <h2 style="margin-top:0">Encuentra cada par al momento</h2>
@@ -303,9 +319,10 @@ function vistaZapatos(){
   }
   const inst=installBannerHTML();
   const sinS=S.shoes.filter(s=>!s.place).length;
-  h+=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>Tienes ${pares(sinS)} sin sitio.</b> Ponles su sitio uno a uno.</span><button class="btn primary" data-ord="place">Empezar</button></div>`:"")+`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Busca por nombre, color o sitio" autocomplete="off" value="${esc(ui.q)}"></div>
-    <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div>`;
-  return h+`<div id="lista">${listaHTML()}</div>`;
+  const avisos=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>Tienes ${pares(sinS)} sin sitio.</b> Ponles su sitio uno a uno.</span><button class="btn primary" data-ord="place">Empezar</button></div>`:"");
+  h+=`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Buscar un par" autocomplete="off" value="${esc(ui.q)}"></div>
+    <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div></div>`;
+  return h+avisos+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
   let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>${S.shoes.some(x=>!x.place)?`<p style="margin:0 0 12px"><button class="btn" data-ord="place">Poner sitio a los pares sin sitio</button></p>`:""}`;
@@ -315,7 +332,7 @@ function vistaSitios(){
   }
   const tarjeta=(id,nombre)=>{
     const L=id==null?S.shoes.filter(s=>!s.place):delSitio(id);
-    const tira=L.slice(0,6).map(s=>`<span>${foto(s)?`<img src="${foto(s)}" alt="">`:phFoto()}</span>`).join("");
+    const tira=L.slice(0,6).map(s=>`<span>${foto(s)?`<img src="${foto(s)}" alt="">`:phFoto(s)}</span>`).join("");
     return `<button class="plc" data-sitio="${id==null?"":id}"><span class="cab">${IC.pin}<b>${esc(nombre)}</b>${SEP}<span class="num">${pares(L.length)}</span><span class="chev">${IC.chev}</span></span>${L.length?`<span class="tira" aria-hidden="true">${tira}${L.length>6?`<span>+${L.length-6}</span>`:""}</span>`:`<span class="vacio">Vacío</span>`}</button>`;
   };
   h+=S.places.map(p=>tarjeta(p.id,p.name)).join("");
@@ -389,7 +406,7 @@ function verPar(id){
   const s=parDe(id);if(!s)return;
   const f=foto(s),lugar=lugarTxt(s);
   const bloque=`${s.uses.length?`<p class="lab" id="fv-l">Mi primera opción para…</p><div class="chips" role="group" aria-labelledby="fv-l">${s.uses.map(k=>`<button class="tog" data-fav="${k}" data-pid="${s.id}" aria-pressed="${s.fav.includes(k)}">${esc(usoNombre(k))}</button>`).join("")}</div><p class="hint">Solo un par por uso. Sale el primero en «Hoy».</p>`:""}`;
-  openSheet(esc(s.name),`<div class="gran">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto()}</div>
+  openSheet(esc(s.name),`<div class="gran">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto(s)}</div>
     <p class="donde${s.place?"":" sin"}" style="font-size:1.05rem">${IC.pin}<span>${s.place?`Está en: ${esc(lugar)}`:"Sin sitio"}</span></p>
     <dl class="ficha">${s.brand?`<dt>Marca</dt><dd>${esc(marcaNombre(s.brand))}</dd>`:""}<dt>Tipo</dt><dd>${esc(tipoNombre(s.kind))}</dd>${s.uses.length?`<dt>Uso</dt><dd>${esc(usosTxt(s))}</dd>`:""}${s.season?`<dt>Temporada</dt><dd>${esc(tempNombre(s.season))}</dd>`:""}${s.color?`<dt>Color</dt><dd>${esc(s.color)}</dd>`:""}${s.who?`<dt>De</dt><dd>${esc(s.who)}</dd>`:""}${s.note?`<dt>Nota</dt><dd>${esc(s.note)}</dd>`:""}</dl>${bloque}${(w=>w?`<p><a class="btn" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${esc(w.txt)}</a></p>`:"")(s.brand?marcaWeb(s.brand):null)}`,
     `<button class="btn primary block" data-mover="${s.id}" data-first="1">Cambiar de sitio</button>
@@ -521,7 +538,7 @@ function ordPinta(ir){
     }else{
       const f=foto(s),det=[marcaNombre(s.brand),c==="kind"?"":tipoNombre(s.kind)].filter(Boolean).join(" · ");
       h+=`<p class="cuenta"><span><b>Te quedan ${I.txt(quedan)}</b></span></p>
-        <div class="gran ord-foto">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto()}</div>
+        <div class="gran ord-foto">${f?`<img src="${f}" alt="Foto de ${esc(s.name)}">`:phFoto(s)}</div>
         <h3 id="ord-par" tabindex="-1" style="margin:4px 0 0;font-size:1.15rem">${esc(s.name)}</h3><p class="hint">${esc(det)}</p><p class="lab" id="ord-l">${I.q}</p>`;
       if(c==="place")h+=(S.places.length?S.places.map(p=>`<button class="op" data-ordp="${p.id}"><span>${esc(p.name)}</span></button>`).join(""):`<p class="hint">Todavía no tienes sitios. Apunta el primero aquí abajo.</p>`)+
         `<details class="mas" ${S.places.length?"":"open"}><summary>Otro sitio (nuevo)</summary><label for="ord-new">Nombre del sitio</label><div class="acciones"><input id="ord-new" type="text" maxlength="60" placeholder="Ej.: Armario del pasillo" autocomplete="off"><button class="btn" data-ord-new="1" style="flex:0 0 auto">Poner aquí</button></div></details>`;

@@ -410,6 +410,8 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     cierto("11 sin texto no hay ×", await pg.locator('.xlimpia[data-de="ed-name"]').count() === 0 || await pg.locator('.xlimpia[data-de="ed-name"]').isHidden());
     await pg.fill("#ed-name", "Deportivas blancas");
     await pg.waitForSelector('.xlimpia[data-de="ed-name"]:visible');
+    // la ventana aún puede estar entrando: se espera a que la × deje de moverse antes de medirla
+    await pg.waitForFunction(() => { const b = document.querySelector('.xlimpia[data-de="ed-name"]'); if (!b) return false; const r = b.getBoundingClientRect(); const k = JSON.stringify([r.x, r.y, r.width, r.height]); const ant = window.__xk; window.__xk = k; return ant === k && r.width >= 44; }, null, { polling: 100, timeout: 5000 }).catch(() => {});
     const caja = await pg.locator('.xlimpia[data-de="ed-name"]').boundingBox();
     cierto("11 la × mide 44 px", caja && caja.width >= 44 && caja.height >= 44);
     const campo = await pg.locator("#ed-name").boundingBox();
