@@ -311,3 +311,16 @@ h1,.cab-num b{font-family:ui-serif,"New York",Georgia,serif}
 .sil{stroke-width:2.4}
 .par .foto .sil,.gran .sil,.plc .tira .sil{width:76%;height:76%;fill:none}
 @media (min-width:480px){.par.tg .foto{height:190px}}
+
+/* ---- 1.17 · misma cabecera en Hoy y Sitios, interruptor cuadrícula/lista ---- */
+.cab-osc .cab-sub{margin:8px 0 0;font-size:.9rem;color:var(--osc-m)}
+.cab-osc .link.volver{color:var(--osc-m);margin:0 0 4px -6px;padding:0 6px}
+.cab-osc .link.volver:focus-visible,.cab-osc :focus-visible{outline-color:var(--osc-t)}
+.vsw{margin-left:auto;display:inline-flex;gap:3px;padding:3px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.vsw button{width:44px;height:40px;border:0;border-radius:9px;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.vsw button svg{width:20px;height:20px}
+.vsw button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:0 0 0 2px var(--accent-ink) inset}
+.lst{margin:8px 0 0}
+.plc .tira{gap:8px}
+.plc .tira span{width:56px;height:56px;border-radius:12px}
+.cab-osc+.install-banner,.cab-osc+.aviso{margin-top:0}

@@ -114,7 +114,8 @@ function vistaHoy(){
   if(ui.uso&&!USOS.some(t=>t[0]===ui.uso))ui.uso="";
   const k=ui.uso;
   if(!S.shoes.length)return `<h1 id="titulo" tabindex="-1">Hoy</h1>`+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Aquí elegirás qué ponerte</h2><p>Cuando apuntes tus zapatos verás aquí los que valen para cada uso y dónde están.</p><button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
-  return (k?`<button class="link volver" data-uso-volver="1"><span aria-hidden="true">← </span>Todos los usos</button>`:"")+`<h1 id="titulo" tabindex="-1">${k?esc(usoNombre(k)):"Hoy"}</h1>`+(k?vistaUso(k):installBannerHTML()+avisoCopia()+vistaInicio());
+  const n=S.shoes.length;
+  return cabOsc(k?esc(usoNombre(k)):"Hoy",k?"":cabNum(n,n===1?"par":"pares"),k?`<button class="link volver" data-uso-volver="1"><span aria-hidden="true">← </span>Todos los usos</button>`:"")+(k?vistaUso(k):installBannerHTML()+avisoCopia()+vistaInicio());
 }
 function foto(s){return FOTOS[s.id]||""}
 let recargaHoja=null;
@@ -174,6 +175,8 @@ const IC={
   pin:`<svg ${SVGA}><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>`,
   buscar:`<svg ${SVGA}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>`,
   mas:`<svg ${SVGA}><path d="M12 5v14M5 12h14"/></svg>`,
+  cuad:`<svg ${SVGA}><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>`,
+  lista:`<svg ${SVGA}><path d="M4 6h16M4 12h16M4 18h16"/></svg>`,
   chev:`<svg ${SVGA}><path d="M9 6l6 6-6 6"/></svg>`,
   u_diario:`<svg ${SVGA}><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/></svg>`,
   u_casa:`<svg ${SVGA}><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>`,
@@ -235,6 +238,8 @@ function tarjetaPar(s){
   return `<button class="par" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span>
     <span class="datos"><b>${esc(s.name)}</b>${SEP}${donde}${SEP}<span class="det">${esc(det)}</span></span><span class="chev">${IC.chev}</span></button>`;
 }
+const cabOsc=(t,der,extra)=>`<div class="cab-osc"><div class="cab-fila"><h1 id="titulo" tabindex="-1">${t}</h1>${der||""}</div>${extra||""}</div>`;
+const cabNum=(n,txt)=>`<p class="cab-num"><b>${n}</b><span>${txt}</span></p>`;
 function tarjetaGrid(s){
   const f=foto(s),det=[marcaNombre(s.brand),tipoNombre(s.kind),usosTxt(s),tempNombre(s.season),s.color,s.who].filter(Boolean).join(" · ");
   return `<button class="par tg" data-par="${s.id}"><span class="foto">${f?`<img src="${f}" alt="">`:phFoto(s)}</span>
@@ -270,7 +275,7 @@ function listaHTML(){
   if(!L.length)return `<p class="nada">${act?"Ningún par coincide con la búsqueda o los filtros.":""}</p>${act?`<p class="nada0"><button class="btn" data-qfall="1">Quitar búsqueda y filtros</button></p>`:""}`;
   const usados=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size,sin=S.shoes.filter(s=>!s.place).length;
   const cab=L.length!==n?`${L.length} de ${pares(n)}`:`<b>${pares(n)}</b> en ${usados} ${usados===1?"sitio":"sitios"}`;
-  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}<button class="link" data-ord="">Ordenar rápido</button></p>`+`<div class="cuad">${L.map(tarjetaGrid).join("")}</div>`;
+  return `<p class="cuenta" aria-live="polite"><span>${cab}</span>${sin&&L.length===n?`<button class="link" data-fp="">${sin} sin sitio</button>`:""}<button class="link" data-ord="">Ordenar rápido</button><span class="vsw" role="group" aria-label="Forma de ver los pares">${[["cuad","Ver en cuadrícula"],["lista","Ver en lista"]].map(([k,l])=>`<button data-vista="${k}" aria-label="${l}" aria-pressed="${(UIS.vista==="lista")===(k==="lista")}">${IC[k]}</button>`).join("")}</span></p>`+(UIS.vista==="lista"?`<div class="lst">${L.map(tarjetaPar).join("")}</div>`:`<div class="cuad">${L.map(tarjetaGrid).join("")}</div>`);
 }
 function quitaTodo(){ui.q="";ui.fp=ui.fk=ui.fw=ui.ft=ui.fu=ui.fb="*";const q=$("#q");if(q)q.value="";pintaLista()}
 function abreFiltros(){
@@ -325,15 +330,15 @@ function vistaZapatos(){
   return h+avisos+`<div id="lista">${listaHTML()}</div>`;
 }
 function vistaSitios(){
-  let h=`<h1 id="titulo" tabindex="-1">Sitios de la casa</h1><p class="sub">Toca un sitio para ver sus zapatos.</p>${S.shoes.some(x=>!x.place)?`<p style="margin:0 0 12px"><button class="btn" data-ord="place">Poner sitio a los pares sin sitio</button></p>`:""}`;
+  let h=cabOsc("Sitios de la casa",cabNum(S.places.length,S.places.length===1?"sitio":"sitios"),`<p class="cab-sub">Toca un sitio para ver sus zapatos.</p>`)+`${S.shoes.some(x=>!x.place)?`<p style="margin:0 0 12px"><button class="btn" data-ord="place">Poner sitio a los pares sin sitio</button></p>`:""}`;
   if(!S.places.length){
     return h+`<div class="card bienvenida"><div class="gran">${IC.sitios}</div><h2 style="margin-top:0">¿Dónde guardas los zapatos?</h2>
       <p>Apunta cada sitio de la casa: el recibidor, un armario, el trastero…</p><button class="btn primary" id="add-sitio">Apuntar mis sitios</button></div>`;
   }
   const tarjeta=(id,nombre)=>{
     const L=id==null?S.shoes.filter(s=>!s.place):delSitio(id);
-    const tira=L.slice(0,6).map(s=>`<span>${foto(s)?`<img src="${foto(s)}" alt="">`:phFoto(s)}</span>`).join("");
-    return `<button class="plc" data-sitio="${id==null?"":id}"><span class="cab">${IC.pin}<b>${esc(nombre)}</b>${SEP}<span class="num">${pares(L.length)}</span><span class="chev">${IC.chev}</span></span>${L.length?`<span class="tira" aria-hidden="true">${tira}${L.length>6?`<span>+${L.length-6}</span>`:""}</span>`:`<span class="vacio">Vacío</span>`}</button>`;
+    const tira=L.slice(0,5).map(s=>`<span>${foto(s)?`<img src="${foto(s)}" alt="">`:phFoto(s)}</span>`).join("");
+    return `<button class="plc" data-sitio="${id==null?"":id}"><span class="cab">${IC.pin}<b>${esc(nombre)}</b>${SEP}<span class="num">${pares(L.length)}</span><span class="chev">${IC.chev}</span></span>${L.length?`<span class="tira" aria-hidden="true">${tira}${L.length>5?`<span>+${L.length-5}</span>`:""}</span>`:`<span class="vacio">Vacío</span>`}</button>`;
   };
   h+=S.places.map(p=>tarjeta(p.id,p.name)).join("");
   if(S.shoes.some(s=>!s.place))h+=tarjeta(null,"Sin sitio");
@@ -775,6 +780,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#sheet"))return;
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   if(d.tab){ui.tab=d.tab;if(d.tab==="hoy")ui.uso="";$("#toast").classList.remove("on");render(true);return}
+  if(d.vista){UIS.vista=d.vista==="lista"?"lista":"cuad";saveUIS();pintaLista();const n=$(`[data-vista="${UIS.vista}"]`);n&&n.focus();return}
   if(d.par){verPar(d.par);return}
   if(d.sitio!==undefined){verSitio(d.sitio);return}
   if(d.fp!==undefined){ui.fp=d.fp;ui.fk=ui.fw=ui.fu=ui.ft=ui.fb="*";ui.q="";render();return}

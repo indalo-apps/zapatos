@@ -1,8 +1,13 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.16";
+const VERSION = "1.17";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.17", [
+    "🎨 «Hoy» y «Sitios» estrenan la misma cabecera oscura que «Mis zapatos».",
+    "🔎 En «Mis zapatos» puedes cambiar entre cuadrícula y lista con los dos botones de arriba.",
+    "📍 Las tarjetas de «Sitios» enseñan cinco fotos, más grandes."
+  ]],
   ["1.16", [
     "🎨 «Mis zapatos» estrena cabecera oscura con el recuento en grande y los pares en una cuadrícula de fotos más altas.",
     "👟 Si un par no tiene foto, ahora se dibuja la silueta de su tipo (deportiva, bota, sandalia o mocasín) en vez de un icono gris."
