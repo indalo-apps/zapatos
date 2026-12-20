@@ -1,8 +1,12 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.17";
+const VERSION = "1.17.1";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.17.1", [
+    "🩹 Arreglada la letra de los títulos y de algunos botones (etiquetas y botones pequeños): ya sale con su tamaño y en negrita, y crece con «Tamaño de la letra».",
+    "👆 Los botones de cuadrícula y lista miden ya 44 puntos de alto, más fáciles de tocar."
+  ]],
   ["1.17", [
     "🎨 «Hoy» y «Sitios» estrenan la misma cabecera oscura que «Mis zapatos».",
     "🔎 En «Mis zapatos» puedes cambiar entre cuadrícula y lista con los dos botones de arriba.",

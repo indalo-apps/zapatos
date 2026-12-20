@@ -257,7 +257,7 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     await pg.click('[data-tab="ajustes"]'); await axe("ajustes"); await pg.click("#privacy"); await axe("privacidad"); await pg.keyboard.press("Escape");
     // foco: al cambiar de pestaña va al título; Escape devuelve el foco al botón que abrió la ventana
     await pg.click('[data-tab="zapatos"]'); eq("7 foco al título", await pg.evaluate(() => document.activeElement.id), "titulo");
-    await pg.focus(".par"); await pg.keyboard.press("Enter"); await pg.keyboard.press("Escape"); eq("7 foco vuelve al par", await pg.evaluate(() => document.activeElement.className), "par");
+    await pg.focus(".par"); await pg.keyboard.press("Enter"); await pg.keyboard.press("Escape"); eq("7 foco vuelve al par", await pg.evaluate(() => document.activeElement.classList.contains("par")), true);
     if (esquema === "light") {
       // nada de menos de 44 px (salvo texto en línea) y nada que se salga, también con letra muy grande
       for (const fs_ of ["m", "xl"]) {
