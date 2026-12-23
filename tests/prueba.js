@@ -525,6 +525,71 @@ const FOTO = path.join(__dirname, "foto-ejemplo.jpg");
     eq("15 los usos se guardan", primero.uses.sort(), ["casa", "diario"]); cierto("15 pasa al siguiente", (await par()) !== nom);
     await pg.click("[data-ord-saltar]"); cierto("15 sin errores", errs.length === 0); await ctx.close(); }
 
+  // 16 (1.18): datos y fotos a salvo (los fallos de la auditoría de la 1.17.1)
+  { const P16 = [{ id: "p1", name: "Recibidor" }, { id: "p2", name: "Trastero" }];
+    const z = (id, name, o) => Object.assign({ id, name, kind: "deportivas", season: "", brand: "nike", uses: ["deporte"], color: "", who: "", note: "", place: "p1", foto: false, t: 1, spot: "", fav: [] }, o);
+    const base = o => Object.assign({ schema: 1, places: P16, shoes: [z("a", "Alfa"), z("b", "Beta"), z("c", "Gama")] }, o);
+    const abre = async d => { const x = await nuevo({ serviceWorkers: "block" }); if (d) await sembrar(x.pg, d); await x.pg.goto(URL); await x.pg.waitForSelector("h1"); await x.pg.waitForFunction(() => fotosListas); return x; };
+    const uno = async (pg, id) => (await estado(pg)).shoes.find(s => s.id === id);
+    const enDB = pg => pg.evaluate(() => DB.todas().then(m => Object.keys(m).sort()));
+    const MINI = "data:image/jpeg;base64,/9j/4AAQ";
+    const copia = (pg, o) => pg.setInputFiles("#impFile", { name: "c.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(Object.assign({ app: "zapatos" }, o))) });
+    const contesta = (pg, si) => { pg.removeAllListeners("dialog"); const l = []; pg.on("dialog", d => { l.push(d.message()); si ? d.accept() : d.dismiss(); }); return l; };
+    const lista = pg => pg.waitForFunction(() => /Foto lista/.test(document.querySelector("#ed-msg").textContent));
+    const oculta = pg => pg.waitForFunction(() => document.querySelector("#sheet").hidden); // «state: hidden» no vale: #sheet mide 0 px aunque la ventana esté abierta
+
+    // 1 · cancelar una restauración no toca nada
+    { const { ctx, pg, errs } = await abre(base()); const l = contesta(pg, false); await pg.click('[data-tab="ajustes"]');
+      await copia(pg, { places: [], shoes: [{ id: "q", name: "q" }], cats: { kind: [], use: [], season: [], brand: [] } }); await pg.waitForTimeout(300);
+      eq("16.1 preguntó", l.length, 1); await pg.click('[data-tab="hoy"]'); cierto("16.1 siguen los usos", await pg.locator("[data-vuso]").count() === 8);
+      await pg.click('[data-tab="zapatos"]'); await pg.click('[data-par="a"]'); await pg.click("[data-editar]"); await pg.click("#ed-save"); await oculta(pg);
+      const s = await uno(pg, "a"); eq("16.1 marca y usos siguen", [s.brand, s.uses], ["nike", ["deporte"]]); cierto("16.1 sin errores", !errs.length); await ctx.close(); }
+    // 2 y 3 · guardar espera a la foto y no repite el par
+    { const { ctx, pg, errs } = await abre(base()); await pg.evaluate(() => { const o = prepararFoto; prepararFoto = async f => { await new Promise(r => setTimeout(r, 700)); return o(f); }; });
+      await pg.click("#fab"); await pg.fill("#ed-name", "Nuevo"); await pg.fill("#ed-newplace", "Garaje"); await pg.setInputFiles("#ed-file", FOTO);
+      await pg.evaluate(() => { const b = document.querySelector("#ed-save"); b.click(); b.click(); guardarPar(); }); cierto("16.2 avisa de que espera", /Esperando a la foto/.test(await pg.locator("#ed-save").innerText())); await oculta(pg);
+      const l = (await estado(pg)).shoes.filter(s => s.name === "Nuevo"); eq("16.3 un solo par", l.length, 1); eq("16.2 con foto y en su sitio nuevo", [l[0].foto, nombre(await estado(pg), l[0].place)], [true, "Garaje"]); eq("16.2 la foto está guardada", await enDB(pg), [l[0].id]);
+      await pg.click("#fab"); await pg.fill("#ed-name", "Mala"); await pg.evaluate(() => { prepararFoto = async () => { await new Promise(r => setTimeout(r, 300)); throw 0; }; }); await pg.setInputFiles("#ed-file", FOTO); await pg.click("#ed-save"); await pg.waitForTimeout(500);
+      cierto("16.2 si la foto falla, no se cierra y lo dice", /No se ha podido leer/.test(await pg.locator("#ed-msg").innerText())); await pg.click("#ed-save"); await oculta(pg); cierto("16.2 y se puede guardar sin ella", (await estado(pg)).shoes.some(s => s.name === "Mala" && !s.foto));
+      cierto("16.2 sin errores", !errs.length); await ctx.close(); }
+    // 4 · datos ilegibles: se apartan, las fotos no se borran y se recuperan
+    { const { ctx, pg, errs } = await abre(base()); await pg.evaluate(async m => { await DB.poner("a", m); await DB.poner("b", m); }, MINI);
+      const q = await ctx.newPage(); q.on("dialog", d => d.accept()); await pg.close(); await q.addInitScript(() => { if (!sessionStorage.y) { sessionStorage.y = 1; localStorage.setItem("zapatos.v1", '{"shoes":[{"id"'); } });
+      await q.goto(URL + "?ir=zapatos"); await q.waitForFunction(() => fotosListas); eq("16.4 las fotos siguen", await enDB(q), ["a", "b"]);
+      eq("16.4 lo ilegible, apartado", await q.evaluate(() => localStorage.getItem("zapatos.v1.danado")), '{"shoes":[{"id"'); const t = await q.locator("main").innerText(); cierto("16.4 avisa", /No se han podido leer/.test(t) && /2 fotos sin su par/.test(t));
+      if (axeSrc) { await q.waitForTimeout(500); await q.evaluate(axeSrc); eq("16.4 axe", await q.evaluate(async () => (await axe.run(document)).violations.map(v => v.id)), []); }
+      await q.reload(); await q.waitForFunction(() => fotosListas); eq("16.4 y tras otro arranque también", await enDB(q), ["a", "b"]);
+      await q.click('[data-tab="zapatos"]'); await q.click("#hue-rec"); await q.waitForSelector(".par"); eq("16.4 recuperados con su foto", (await estado(q)).shoes.map(s => s.foto), [true, true]); cierto("16.4 la foto se ve", await q.locator(".par img").count() === 2); await ctx.close(); }
+    // quitar un par sí borra su foto, aunque se cierre antes de los 7 segundos
+    { const { ctx, pg } = await abre(base({ shoes: [z("a", "Alfa", { foto: true }), z("b", "Beta")] })); await pg.evaluate(m => DB.poner("a", m), MINI); await pg.reload(); await pg.click('[data-par="a"]'); await pg.click("[data-quitar]"); await pg.reload(); await pg.waitForFunction(() => fotosListas); await pg.waitForTimeout(200); eq("16.4 quitar un par borra su foto", await enDB(pg), []); cierto("16.4 sin ofrecer recuperarla", await pg.locator("#hue-rec").count() === 0); await ctx.close(); }
+    // 5 · dos ventanas a la vez
+    { const { ctx, pg, errs } = await abre(base()); const q = await ctx.newPage(); await q.goto(URL + "?ir=zapatos"); await q.waitForFunction(() => fotosListas);
+      await q.click("#fab"); await q.setInputFiles("#ed-file", FOTO); await lista(q); await q.fill("#ed-name", "Desde la otra"); await q.click("#ed-save"); await oculta(q); await pg.waitForTimeout(300);
+      cierto("16.5 aparece en la primera, con foto", await pg.locator(".par", { hasText: "Desde la otra" }).locator("img").count() === 1);
+      // cambios a la vez sin haberse enterado: se juntan
+      await pg.evaluate(() => { const o = JSON.parse(localStorage.getItem(KEY)); o.shoes.find(s => s.id === "a").color = "rojo"; o.shoes = o.shoes.filter(s => s.id !== "c"); localStorage.setItem(KEY, JSON.stringify(o)); parDe("a").place = "p2"; parDe("b").note = "mía"; save(); });
+      const s = await estado(pg), a = s.shoes.find(x => x.id === "a"); eq("16.5 se juntan los dos cambios", [a.color, a.place, s.shoes.find(x => x.id === "b").note, s.shoes.some(x => x.id === "c"), s.shoes.length], ["rojo", "p2", "mía", false, 3]);
+      await q.waitForTimeout(300); eq("16.5 la otra queda igual", await q.evaluate(() => JSON.stringify(S) === localStorage.getItem(KEY)), true); cierto("16.5 sin errores", !errs.length); await ctx.close(); }
+    // 6 · restaurar con red
+    { const { ctx, pg, errs } = await abre(base({ shoes: [z("a", "Alfa", { foto: true }), z("b", "Beta")] })); await pg.evaluate(m => DB.poner("a", m), MINI); await pg.reload(); await pg.click('[data-tab="ajustes"]');
+      await copia(pg, { shoes: [] }); await pg.waitForFunction(() => /está vacía/.test(document.querySelector("#toast").textContent)); eq("16.6 la copia vacía no entra", (await estado(pg)).shoes.length, 2);
+      const buena = { places: P16, shoes: [z("n", "De la copia", { foto: true }), z("m", "Sin foto", { foto: true })], fotos: { n: MINI } };
+      await pg.evaluate(() => { DB._s = DB.sustituir; DB.sustituir = async () => false; }); await copia(pg, buena); await pg.waitForFunction(() => /No se han podido guardar/.test(document.querySelector("#toast").textContent)); eq("16.6 si fallan las fotos no cambia nada", [(await estado(pg)).shoes.length, await enDB(pg)], [2, ["a"]]);
+      await pg.evaluate(() => { DB.sustituir = DB._s; }); await copia(pg, buena); await pg.waitForFunction(() => /Copia restaurada, sin la foto de 1 par/.test(document.querySelector("#toast").textContent)); eq("16.6 restaurada", [(await estado(pg)).shoes.map(s => s.id), await enDB(pg)], [["n", "m"], ["n"]]);
+      await pg.click(".toast-act"); await pg.waitForFunction(() => /Deshecho/.test(document.querySelector("#toast").textContent)); eq("16.6 Deshacer devuelve pares y fotos", [(await estado(pg)).shoes.map(s => s.id), await enDB(pg), await pg.evaluate(() => !!FOTOS.a)], [["a", "b"], ["a"], true]); cierto("16.6 sin errores", !errs.length); await ctx.close(); }
+    // 7 · la copia avisa si le faltan fotos
+    { const { ctx, pg } = await abre(base({ shoes: [z("a", "Alfa", { foto: true })] })); const l = contesta(pg, false); await pg.click('[data-tab="ajustes"]'); await pg.click("#exp"); await pg.waitForTimeout(300); cierto("16.7 avisa", /Falta la foto de 1 par/.test(l[0] || "")); cierto("16.7 sin aceptar no cuenta como hecha", !(await pg.evaluate(() => PREF.copia))); await ctx.close(); }
+    // 8 · cerrar el editor con cambios
+    { const { ctx, pg } = await abre(base()); let l = contesta(pg, false); await pg.click("#fab"); await pg.fill("#ed-name", "Escrito"); await pg.keyboard.press("Escape"); await pg.mouse.click(195, 10); await pg.click("#sheet .xbtn"); eq("16.8 pregunta con las tres formas", l.length, 3); eq("16.8 y no se pierde", await pg.inputValue("#ed-name"), "Escrito");
+      l = contesta(pg, true); await pg.click("#sheet .xbtn"); await oculta(pg); await pg.click("#fab"); await pg.click("#sheet .xbtn"); await oculta(pg); eq("16.8 sin cambios no pregunta", l.length, 1); await ctx.close(); }
+    // 9 · Deshacer solo lo suyo
+    { const { ctx, pg } = await abre(base()); await pg.click('[data-par="a"]'); await pg.click("[data-mover]"); await pg.click('[data-mv="p2"]'); await pg.evaluate(() => { parDe("a").color = "azul"; parDe("b").fav = ["deporte"]; save(); }); await pg.click(".toast-act"); const a = await uno(pg, "a"); eq("16.9 vuelve el sitio y queda lo demás", [a.place, a.color, (await uno(pg, "b")).fav], ["p1", "azul", ["deporte"]]);
+      await pg.click('[data-tab="sitios"]'); await pg.click('[data-sitio="p1"]'); await pg.click("[data-quitasitio]"); await pg.click(".toast-act"); const s = await estado(pg); eq("16.9 deshacer quitar sitio", [s.places.map(p => p.id), s.shoes.map(x => x.place)], [["p1", "p2"], ["p1", "p1", "p1"]]); await ctx.close(); }
+    // 10 y 11 · nombres con código y «Quitar foto»
+    { const { ctx, pg } = await abre(base({ cats: { kind: [["deportivas", "</select><img src=x onerror=XX=1>"]], season: [["verano", "</select><img src=x onerror=XX=1>"]] } })); await pg.click("#fab"); await pg.waitForTimeout(200); eq("16.10 no se ejecuta", await pg.evaluate(() => typeof XX), "undefined");
+      cierto("16.11 sin foto no sale «Quitar foto»", !(await pg.locator("#ed-nofoto").isVisible())); await pg.setInputFiles("#ed-file", FOTO); await lista(pg); cierto("16.11 con foto, sí", await pg.locator("#ed-nofoto").isVisible()); await pg.click("#ed-nofoto"); cierto("16.11 y al quitarla se va", !(await pg.locator("#ed-nofoto").isVisible())); await ctx.close(); }
+  }
+
   await br.close(); srv.close();
   console.log(`${ok} comprobaciones correctas, ${fallos.length} fallos`); fallos.forEach(f => console.log("✗ " + f)); process.exit(fallos.length ? 1 : 0);
   function nombre(s, id) { const p = s.places.find(x => x.id === id); return p ? p.name : ""; }
