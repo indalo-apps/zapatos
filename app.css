@@ -11,6 +11,7 @@
   --accent:#e58f5f; --accent-line:#e58f5f; --accent-ink:#f0a177; --accent-soft:#33241a; --ok:#8fcfae; --danger:#f29a88; --btn-ink:#1d0f06;
   --nav:rgba(23,18,14,.92); --shadow:none; --wb:#f29a88; --wi:#2a0d08; color-scheme:dark;
 }
+[hidden]{display:none!important}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{font-size:calc(16px * var(--fs,1))}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;line-height:1.5}

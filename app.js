@@ -46,13 +46,50 @@ function normalize(o){
     .filter(s=>!sid.has(s.id)&&sid.add(s.id)).map(s=>{if(!s.name)s.name=tipoNombre(s.kind);s.fav=[...new Set(s.fav)].filter(k=>s.uses.includes(k));return s});
   return b;
 }
-let S=normalize(store.get(KEY,{}));
+// Mezcla de tres (1.18): lo cambiado en «mia» respecto a «base» se pone sobre «otra», dato a dato.
+// Sirve para dos ventanas abiertas a la vez y para que «Deshacer» deshaga solo su acción.
+const igual=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function mezclaLista(base,mia,otra){
+  const B=new Map(arr(base).map(x=>[x.id,x])),M=new Map(arr(mia).map(x=>[x.id,x])),O=new Map(arr(otra).map(x=>[x.id,x])),out=[];
+  new Set([...M.keys(),...O.keys()]).forEach(id=>{const b=B.get(id),m=M.get(id),o=O.get(id);
+    if(!m){if(!b||!o)out.push(o);return}
+    if(!o){if(!b||!igual(b,m))out.push(m);return}
+    const r=Object.assign({},o);Object.keys(m).forEach(k=>{if(!b||!igual(b[k],m[k]))r[k]=m[k]});out.push(r)});
+  return out;
+}
+function mezcla(base,mia,otra){
+  const bc=isObj(base.cats)?base.cats:{},mc=isObj(mia.cats)?mia.cats:{},cats=Object.assign({},isObj(otra.cats)?otra.cats:{});
+  Object.keys(mc).forEach(k=>{if(!igual(bc[k],mc[k]))cats[k]=mc[k]});
+  return {schema:SCHEMA,places:mezclaLista(base.places,mia.places,otra.places),shoes:mezclaLista(base.shoes,mia.shoes,otra.shoes),cats};
+}
+const lee=raw=>{try{const o=JSON.parse(raw);return isObj(o)&&Array.isArray(o.shoes)?o:null}catch(e){return null}};
+const leeRaw=()=>{try{return localStorage.getItem(KEY)}catch(e){return null}};
+// ULT: el texto guardado que esta ventana conoce. Si al guardar hay otro, lo ha escrito otra ventana
+let ULT=leeRaw();
+// Datos ilegibles: se apartan tal cual (no se pisan) y se avisa; las fotos no se tocan
+if(ULT!=null&&!lee(ULT)){const mal=ULT;try{localStorage.removeItem(KEY);localStorage.setItem(KEY+".danado",mal)}catch(e){}ULT=null}
+let DANADO=false;try{DANADO=localStorage.getItem(KEY+".danado")!=null}catch(e){}
+let S=normalize(ULT==null?{}:lee(ULT));
 let ui={tab:S.shoes.length?"hoy":"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*",fb:"*",uso:"",todos:false,estOff:false};
 let PREF=Object.assign({theme:"auto",fs:"m"},store.get(KEY+".pref",{}));
 let UIS=store.get(KEY+".ui",{});if(!isObj(UIS))UIS={};
 let saveOk=true;
 function avisoGuardado(){const a=document.getElementById("aviso-guardado");if(a)a.hidden=saveOk;document.body.classList.toggle("warn",!saveOk)}
-const save=()=>{const ok=store.set(KEY,S);if(ok!==saveOk){saveOk=ok;avisoGuardado()}return ok};
+function guarda(){
+  let j=JSON.stringify(S);if(j===ULT)return true;
+  try{const cur=localStorage.getItem(KEY);
+    if(cur!=null&&cur!==ULT&&cur!==j){const o=lee(cur);if(o){S=normalize(mezcla(lee(ULT)||{},S,o));j=JSON.stringify(S);cargaFotos()}}
+    if(cur!==j)localStorage.setItem(KEY,j);ULT=j;return true}catch(e){return false}
+}
+const save=()=>{const ok=guarda();if(ok!==saveOk){saveOk=ok;avisoGuardado()}return ok};
+// Trae lo que haya guardado otra ventana. Con el editor abierto no se repinta (no se pierde lo escrito)
+function sincroniza(){
+  const cur=leeRaw();if(cur==null||cur===ULT)return;
+  const o=lee(cur);if(!o)return;
+  if(JSON.stringify(S)!==ULT){save()}else{S=normalize(o);ULT=cur}
+  render();if(recargaHoja&&!ED&&!CATK)recargaHoja();cargaFotos();
+}
+addEventListener("storage",e=>{if(e.key===KEY)sincroniza()});
 const savePref=()=>store.set(KEY+".pref",PREF);
 const saveUIS=()=>store.set(KEY+".ui",UIS);
 if(!PREF.since){PREF.since=Date.now();savePref()}
@@ -113,20 +150,21 @@ function vistaUso(k){
 function vistaHoy(){
   if(ui.uso&&!USOS.some(t=>t[0]===ui.uso))ui.uso="";
   const k=ui.uso;
-  if(!S.shoes.length)return `<h1 id="titulo" tabindex="-1">Hoy</h1>`+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Aquí elegirás qué ponerte</h2><p>Cuando apuntes tus zapatos verás aquí los que valen para cada uso y dónde están.</p><button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
+  if(!S.shoes.length)return `<h1 id="titulo" tabindex="-1">Hoy</h1>`+avisoDatos()+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Aquí elegirás qué ponerte</h2><p>Cuando apuntes tus zapatos verás aquí los que valen para cada uso y dónde están.</p><button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
   const n=S.shoes.length;
-  return cabOsc(k?esc(usoNombre(k)):"Hoy",k?"":cabNum(n,n===1?"par":"pares"),k?`<button class="link volver" data-uso-volver="1"><span aria-hidden="true">← </span>Todos los usos</button>`:"")+(k?vistaUso(k):installBannerHTML()+avisoCopia()+vistaInicio());
+  return cabOsc(k?esc(usoNombre(k)):"Hoy",k?"":cabNum(n,n===1?"par":"pares"),k?`<button class="link volver" data-uso-volver="1"><span aria-hidden="true">← </span>Todos los usos</button>`:"")+(k?vistaUso(k):avisoDatos()+installBannerHTML()+avisoCopia()+vistaInicio());
 }
 function foto(s){return FOTOS[s.id]||""}
 let recargaHoja=null;
 // Deshacer: guarda una foto del estado antes de la acción y la restaura si se toca «Deshacer»
 function conDeshacer(msg,fn){
   const antes=JSON.stringify(S);fn();save();render();if(recargaHoja)recargaHoja();
-  toast(msg,{label:"Deshacer",fn:()=>{S=normalize(JSON.parse(antes));save();render();if(recargaHoja)recargaHoja();toast("Deshecho")}});
+  const desp=JSON.stringify(S);
+  toast(msg,{label:"Deshacer",fn:()=>{S=normalize(mezcla(JSON.parse(desp),JSON.parse(antes),S));save();render();if(recargaHoja)recargaHoja();toast("Deshecho")}});
 }
 function toast(msg,act){const t=$("#toast"),sp=document.createElement("span");sp.textContent=msg;t.replaceChildren(sp);t.classList.remove("act");
   if(act){const b=document.createElement("button");b.className="toast-act";b.textContent=act.label;b.addEventListener("click",()=>{t.classList.remove("on");act.fn()});t.append(b);t.classList.add("act")}
-  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?4500:2600)}
+  t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("on"),act?act.ms||4500:2600)}
 function verCmp(a,b){const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
 function download(name,content,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.tabIndex=-1;a.setAttribute("aria-hidden","true");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
@@ -139,8 +177,32 @@ const DB={db:null,
   poner(id,v){return this.op("readwrite",st=>st.put(v,id))},
   quitar(id){return this.op("readwrite",st=>st.delete(id))},
   vaciar(){return this.op("readwrite",st=>st.clear())},
+  // Cambia todas las fotos de una vez: o entran todas o se queda lo que había
+  sustituir(m){return this.op("readwrite",st=>{st.clear();Object.keys(m).forEach(k=>st.put(m[k],k))})},
   todas(){return new Promise(res=>{if(!this.db)return res({});try{const m={},rq=this.db.transaction("f","readonly").objectStore("f").openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){m[c.key]=c.value;c.continue()}else res(m)};rq.onerror=()=>res(m)}catch(e){res({})}})}
 };
+// Fotos por borrar: solo se borran al abrir las de pares quitados a propósito, nunca «las que sobran»
+const pap=()=>arr(store.get(KEY+".papelera",[])).map(str).filter(Boolean);
+function aPapelera(id){store.set(KEY+".papelera",[...new Set(pap().concat(id))])}
+function dePapelera(id){const l=pap();if(l.includes(id))store.set(KEY+".papelera",l.filter(x=>x!==id))}
+let HUERF=[],fotosListas=false,ocupado=false;
+// Trae del almacén las fotos de los pares que aún no la tienen en memoria
+async function cargaFotos(){
+  const faltan=S.shoes.filter(s=>s.foto&&!FOTOS[s.id]);if(!fotosListas||!faltan.length)return;
+  const m=await DB.todas();let n=0;faltan.forEach(s=>{if(m[s.id]&&!FOTOS[s.id]){FOTOS[s.id]=m[s.id];n++}});
+  if(n&&$("#sheet").hidden)render();
+}
+function recuperaFotos(){
+  const ids=HUERF.slice();HUERF=[];
+  DB.todas().then(m=>{let n=0;ids.forEach(id=>{if(!m[id]||parDe(id))return;n++;FOTOS[id]=m[id];S.shoes.push({id,name:"Par recuperado "+n,kind:"otro",season:"",brand:"",uses:[],color:"",who:"",note:"",place:"",foto:true,t:Date.now(),spot:"",fav:[]})});
+    save();render();toast(`${pares(n)} con su foto, de vuelta`)});
+}
+function avisoDatos(){
+  let h="";
+  if(DANADO)h+=`<div class="aviso fino" role="alert"><span><b>No se han podido leer tus datos guardados.</b> Si tienes una copia de seguridad, restáurala en Ajustes. Lo que había está apartado, sin borrar.</span><button class="btn primary" data-tab="ajustes">Ir a Ajustes</button><button class="btn" id="dan-baja">Descargar lo apartado</button><button class="btn" id="dan-x">No avisar más</button></div>`;
+  if(HUERF.length)h+=`<div class="aviso fino"><span><b>Hay ${HUERF.length===1?"una foto":HUERF.length+" fotos"} sin su par.</b> Puedes recuperarlas como pares sin nombre.</span><button class="btn primary" id="hue-rec">Recuperar</button><button class="btn" id="hue-x">Borrarlas</button></div>`;
+  return h;
+}
 // Reduce la foto (lado largo 900 px, JPEG) para que ocupe poco y se vea bien en la lista
 async function prepararFoto(file){
   let bmp;
@@ -312,19 +374,19 @@ function vistaZapatos(){
   const usadosC=new Set(S.shoes.map(s=>s.place).filter(Boolean)).size;
   let h=n?`<div class="cab-osc"><div class="cab-fila"><h1 id="titulo" tabindex="-1">Mis zapatos</h1><p class="cab-num"><b>${n}</b><span>${n===1?"par":"pares"} en ${usadosC} ${usadosC===1?"sitio":"sitios"}</span></p></div>`:`<h1 id="titulo" tabindex="-1">Mis zapatos</h1>`;
   if(!S.places.length&&!n){
-    return h+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div>
+    return h+avisoDatos()+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div>
       <h2 style="margin-top:0">Encuentra cada par al momento</h2>
       <p>Primero apunta los sitios de tu casa donde guardas zapatos. Después añade cada par con una foto y di en qué sitio está.</p>
       <button class="btn primary" id="add-sitio">Apuntar mis sitios</button> <button class="btn" id="add-par">Añadir un par ya</button></div>`;
   }
   if(!n){
-    return h+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Todavía no hay ningún par</h2>
+    return h+avisoDatos()+installBannerHTML()+`<div class="card bienvenida"><div class="gran">${IC.zapatos}</div><h2 style="margin-top:0">Todavía no hay ningún par</h2>
       <p>Haz una foto a un par y elige dónde está. Los sitios ya los tienes apuntados.</p>
       <button class="btn primary" id="add-par">Añadir mi primer par</button></div>`;
   }
   const inst=installBannerHTML();
   const sinS=S.shoes.filter(s=>!s.place).length;
-  const avisos=(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>Tienes ${pares(sinS)} sin sitio.</b> Ponles su sitio uno a uno.</span><button class="btn primary" data-ord="place">Empezar</button></div>`:"");
+  const avisos=avisoDatos()+(inst||avisoCopia())+(sinS?`<div class="aviso fino"><span><b>Tienes ${pares(sinS)} sin sitio.</b> Ponles su sitio uno a uno.</span><button class="btn primary" data-ord="place">Empezar</button></div>`:"");
   h+=`<div class="buscafila"><div class="buscar"><label class="sr" for="q">Buscar zapatos</label>${IC.buscar}<input id="q" type="search" placeholder="Buscar un par" autocomplete="off" value="${esc(ui.q)}"></div>
     <button class="btn" id="fil-btn" aria-haspopup="dialog"></button></div><div class="fchips" id="fchips"></div></div>`;
   return h+avisos+`<div id="lista">${listaHTML()}</div>`;
@@ -402,7 +464,8 @@ function openSheet(title,body,foot){
     <div class="sheet-cab"><div class="grab" aria-hidden="true"></div><button class="xbtn" data-close="1" aria-label="Cerrar">✕</button><h2 id="sh-t">${title}</h2></div>
     <div class="sheet-body">${body}</div>
     <div class="sheet-foot">${foot||`<button class="btn primary block" data-close="1">Entendido</button>`}</div></div></div>`;
-  s.hidden=false;setTimeout(()=>{const b=s.querySelector("[data-first]")||s.querySelector(".xbtn");b&&b.focus()},30);
+  s.hidden=false;setTimeout(()=>{if(s.contains(document.activeElement))return; // ya se ha tocado un campo: no se le quita el cursor
+    const b=s.querySelector("[data-first]")||s.querySelector(".xbtn");b&&b.focus()},30);
 }
 function closeSheet(){const o=ORD;ED=null;CATK=null;ORD=null;recargaHoja=null;const s=$("#sheet");s.hidden=true;s.innerHTML="";if(o)render();if(lastFocus&&document.contains(lastFocus))lastFocus.focus()}
 
@@ -438,10 +501,10 @@ function nuevoSitio(nombre){
 }
 function quitarPar(id){
   const s=parDe(id);if(!s)return;
-  closeSheet();
+  closeSheet();aPapelera(id);
   conDeshacer(`«${s.name}» quitado`,()=>{S.shoes=S.shoes.filter(x=>x.id!==id)});
   // La foto se borra de verdad al pasar el tiempo del «Deshacer»: si se deshace, sigue en memoria
-  setTimeout(()=>{if(!parDe(id)){delete FOTOS[id];DB.quitar(id)}},7000);
+  setTimeout(()=>{if(!parDe(id)){delete FOTOS[id];DB.quitar(id).then(ok=>ok&&dePapelera(id))}else dePapelera(id)},7000);
 }
 
 /* ----- Editor de un par ----- */
@@ -450,6 +513,7 @@ function editarPar(id,lugar,uso){
   const s=id?parDe(id):null;
   ED={id:s?s.id:null,name:s?s.name:"",kind:s?s.kind:"",brand:s?s.brand:"",newbrand:"",season:s?s.season:"",uses:s?s.uses.slice():(uso&&USOS.some(t=>t[0]===uso)?[uso]:[]),spot:s?s.spot:"",color:s?s.color:"",who:s?s.who:"",note:s?s.note:"",
     place:s?s.place:(lugar!==undefined?lugar:(S.places.some(p=>p.id===UIS.ultimo)?UIS.ultimo:"")),newplace:"",foto:"",quitar:false,tenia:!!(s&&s.foto)};
+  ED.ini=edHuella(ED);
   const pers=personas();
   openSheet(s?"Editar par":"Añadir un par",`
     <div class="gran ed" id="ed-prev">${edFotoHTML()}</div>
@@ -462,17 +526,24 @@ function editarPar(id,lugar,uso){
     <label for="ed-newplace">O un sitio nuevo (si no está en la lista)</label>`:`<p class="hint">Todavía no tienes sitios apuntados. Escribe el primero:</p>`}
     <input id="ed-newplace" type="text" maxlength="60" placeholder="Ej.: Armario del dormitorio" autocomplete="off">
     <label for="ed-spot">Detalle del sitio (opcional)</label><input id="ed-spot" type="text" maxlength="60" placeholder="Ej.: balda 2, caja azul" autocomplete="off" value="${esc(ED.spot)}">
-    <label for="ed-kind">Tipo</label><select id="ed-kind"><option value="">Elige el tipo</option>${TIPOS.map(t=>`<option value="${t[0]}" ${ED.kind===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
+    <label for="ed-kind">Tipo</label><select id="ed-kind"><option value="">Elige el tipo</option>${TIPOS.map(t=>`<option value="${t[0]}" ${ED.kind===t[0]?"selected":""}>${esc(t[1])}</option>`).join("")}</select>
     <label for="ed-brand">Marca</label><select id="ed-brand"><option value="">Sin indicar</option>${MARCAS.map(t=>`<option value="${t[0]}" ${ED.brand===t[0]?"selected":""}>${esc(t[1])}</option>`).join("")}</select>
     <label for="ed-newbrand">O una marca nueva (si no está en la lista)</label><input id="ed-newbrand" type="text" maxlength="40" placeholder="Ej.: Zapatería Ruiz" autocomplete="off">
     <p class="lab" id="ed-use-l">Usos (toca los que quieras)</p>
     <div class="chips" role="group" aria-labelledby="ed-use-l">${USOS.map(t=>`<button type="button" class="tog" data-uso="${t[0]}" aria-pressed="${ED.uses.includes(t[0])}">${esc(t[1])}</button>`).join("")}</div>
-    <label for="ed-season">Temporada</label><select id="ed-season"><option value="">Sin indicar</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ED.season===t[0]?"selected":""}>${t[1]}</option>`).join("")}</select>
+    <label for="ed-season">Temporada</label><select id="ed-season"><option value="">Sin indicar</option>${TEMPORADAS.map(t=>`<option value="${t[0]}" ${ED.season===t[0]?"selected":""}>${esc(t[1])}</option>`).join("")}</select>
     <details class="mas" id="ed-mas" ${(ED.color||ED.who||ED.note)?"open":""}><summary>Más datos: color, de quién, nota</summary>
     <label for="ed-color">Color (opcional)</label><input id="ed-color" type="text" maxlength="40" placeholder="Ej.: blanco y azul" autocomplete="off" value="${esc(ED.color)}">
     <label for="ed-who">De quién es (opcional)</label><input id="ed-who" type="text" maxlength="40" list="ed-pers" autocomplete="off" value="${esc(ED.who)}"><datalist id="ed-pers">${pers.map(p=>`<option value="${esc(p)}"></option>`).join("")}</datalist>
     <label for="ed-note">Nota (opcional)</label><textarea id="ed-note" maxlength="300" placeholder="Ej.: me aprietan un poco">${esc(ED.note)}</textarea></details>`,
     `<button class="btn primary block" id="ed-save">Guardar</button>`);
+}
+const edHuella=e=>JSON.stringify([e.name,e.kind,e.brand,e.newbrand,e.season,e.uses.slice().sort(),e.spot,e.color,e.who,e.note,e.place,e.newplace,!!e.foto,e.quitar]);
+// Cerrar con ✕, Escape o tocando fuera: si hay cambios sin guardar, se pregunta
+function cierraHoja(){
+  if(ED&&ED.guardando)return;
+  if(ED&&(ED.prep||edHuella(ED)!==ED.ini)&&!confirm("¿Cerrar sin guardar? Se perderá lo que has escrito en este par."))return;
+  closeSheet();
 }
 const edTieneFoto=()=>!!(ED&&(ED.foto||(ED.tenia&&!ED.quitar)));
 function edFotoHTML(){
@@ -481,9 +552,14 @@ function edFotoHTML(){
 }
 function edRefrescaFoto(){const p=$("#ed-prev");if(p)p.innerHTML=edFotoHTML();const b=$("#ed-nofoto");if(b)b.hidden=!edTieneFoto()}
 async function guardarPar(){
-  if(!ED)return;
-  const e=ED,previo=e.id?parDe(e.id):null;
-  const id=e.id||uid();
+  if(!ED||ED.guardando)return;
+  const e=ED,id=e.id||uid(),bot=$("#ed-save"),libera=()=>{e.guardando=false;if(bot){bot.disabled=false;bot.textContent="Guardar"}};
+  // Un solo guardado cada vez, y siempre después de que la foto esté lista
+  e.guardando=true;if(bot){bot.disabled=true;bot.textContent=e.prep?"Esperando a la foto…":"Guardando…"}
+  if(e.prep&&!await e.prep){libera();return}
+  let aviso="",hayFoto=null;
+  if(e.foto){hayFoto=await DB.poner(id,e.foto);if(hayFoto)FOTOS[id]=e.foto;else aviso=" (no se pudo guardar la foto en este navegador)"}
+  const previo=e.id?parDe(e.id):null;
   let lugar=e.place;const nuevo=e.newplace.trim();
   if(nuevo)lugar=nuevoSitio(nuevo);
   const kind=e.kind||"otro";
@@ -491,8 +567,7 @@ async function guardarPar(){
   if(nb){const ya=MARCAS.find(t=>norm(t[1])===norm(nb));
     if(ya)marca=ya[0];else{const idm=nuevoIdCat();S.cats.brand=S.cats.brand.concat([[idm,nb]]);aplicaCats(S.cats);marca=idm}}
   const s={id,name:e.name.trim().slice(0,80)||(e.kind?tipoNombre(kind):"Par sin nombre"),kind,brand:marca,season:e.season,uses:usosOK(e.uses),color:e.color.trim(),who:e.who.trim(),note:e.note.trim(),place:lugar||"",spot:e.spot.trim().slice(0,60),fav:previo?previo.fav.filter(k=>usosOK(e.uses).includes(k)):[],foto:previo?previo.foto:false,t:previo?previo.t:Date.now()};
-  let aviso="";
-  if(e.foto){const ok=await DB.poner(id,e.foto);if(ok){FOTOS[id]=e.foto;s.foto=true}else{s.foto=false;aviso=" (no se pudo guardar la foto en este navegador)"}}
+  if(hayFoto)s.foto=true;
   else if(e.quitar&&previo&&previo.foto){delete FOTOS[id];DB.quitar(id);s.foto=false}
   if(previo)Object.assign(previo,s);else S.shoes.push(s);
   UIS.ultimo=s.place;saveUIS();
@@ -667,19 +742,39 @@ function reponCats(k){
 }
 
 /* ----- Copia de seguridad ----- */
-function hacerCopia(){
+async function hacerCopia(){
+  const sinFoto=()=>S.shoes.filter(s=>s.foto&&!FOTOS[s.id]).length;
+  if(sinFoto()){if(!fotosListas)await listas;await cargaFotos()}
+  const faltan=sinFoto();
+  if(faltan&&!confirm(`Falta la foto de ${pares(faltan)}: no se ha podido leer de este móvil. La copia saldrá sin ${faltan===1?"ella":"ellas"}. ¿Descargarla igualmente?`))return;
   const fotos={};S.shoes.forEach(s=>{if(s.foto&&FOTOS[s.id])fotos[s.id]=FOTOS[s.id]});
   download(`zapatos-copia-${hoy()}.json`,JSON.stringify({app:"zapatos",schema:SCHEMA,fecha:hoy(),places:S.places,shoes:S.shoes,cats:S.cats,fotos}),"application/json");
   PREF.copia=Date.now();savePref();
-  toast("Copia descargada. Guárdala en un sitio seguro.");if(ui.tab==="ajustes"||ui.tab==="zapatos")render();
+  toast(faltan?`Copia descargada, sin la foto de ${pares(faltan)}.`:"Copia descargada. Guárdala en un sitio seguro.");if(ui.tab==="ajustes"||ui.tab==="zapatos")render();
 }
 async function restaurar(file){
   let o;try{o=JSON.parse(await file.text());if(!isObj(o)||o.app!=="zapatos"||!Array.isArray(o.shoes))throw 0}catch(_){toast("Ese archivo no es una copia de Zapatos");return}
   const n=normalize(o),fotos=isObj(o.fotos)?o.fotos:{};
-  if((S.shoes.length||S.places.length)&&!confirm(`La copia tiene ${pares(n.shoes.length)} en ${n.places.length} ${n.places.length===1?"sitio":"sitios"}. Sustituirá lo que tienes ahora. ¿Continuar?`))return;
-  await DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);
-  for(const s of n.shoes){const f=fotos[s.id];if(s.foto&&typeof f==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(f)&&await DB.poner(s.id,f))FOTOS[s.id]=f;else s.foto=false}
-  S=n;save();ui.fp=ui.fk=ui.fw=ui.fu=ui.ft=ui.fb="*";ui.q="";render();toast("Copia restaurada");
+  // normalize() pone las categorías de la copia: si no se restaura, hay que volver a las tuyas
+  if(!n.shoes.length&&!n.places.length){aplicaCats(S.cats);toast("Esa copia está vacía. No se ha cambiado nada.");return}
+  if((S.shoes.length||S.places.length)&&!confirm(`La copia tiene ${pares(n.shoes.length)} en ${n.places.length} ${n.places.length===1?"sitio":"sitios"}. Sustituirá lo que tienes ahora. ¿Continuar?`)){aplicaCats(S.cats);return}
+  if(ocupado)return;ocupado=true;
+  try{
+  const antes=JSON.stringify(S),fotosAntes=await DB.todas(),nuevas={};let sin=0;
+  for(const s of n.shoes){const f=fotos[s.id];if(s.foto&&typeof f==="string"&&/^data:image\/(jpeg|png|webp);base64,/.test(f))nuevas[s.id]=f;else{if(s.foto)sin++;s.foto=false}}
+  // Primero las fotos, todas de una vez; si no caben o fallan, no se ha tocado nada
+  const pon=m=>{Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S.shoes.forEach(s=>{if(m[s.id])FOTOS[s.id]=m[s.id]})};
+  if(Object.keys(nuevas).length&&!DB.db){aplicaCats(S.cats);toast("Este navegador no deja guardar fotos. No se ha cambiado nada.");return}
+  if(DB.db&&!await DB.sustituir(nuevas)){aplicaCats(S.cats);toast("No se han podido guardar las fotos de la copia. No se ha cambiado nada.");return}
+  const huerfAntes=HUERF,danAntes=DANADO;
+  S=n;
+  if(!save()){S=normalize(JSON.parse(antes));await DB.sustituir(fotosAntes);save();render();toast("No hay sitio para esa copia. No se ha cambiado nada.");return}
+  aplicaCats(S.cats);pon(nuevas);HUERF=[];DANADO=false;
+  setTimeout(()=>{if(!DANADO)try{localStorage.removeItem(KEY+".danado")}catch(e){}},14000);ui.fp=ui.fk=ui.fw=ui.fu=ui.ft=ui.fb="*";ui.q="";render();
+  toast("Copia restaurada"+(sin?`, sin la foto de ${pares(sin)}`:""),{label:"Deshacer",ms:12000,fn:async()=>{
+    if(DB.db&&!await DB.sustituir(fotosAntes)){toast("No se ha podido deshacer");return}
+    S=normalize(JSON.parse(antes));save();pon(fotosAntes);HUERF=huerfAntes;DANADO=danAntes;closeSheet();render();toast("Deshecho")}});
+  }finally{ocupado=false}
 }
 function openPrivacy(){openSheet("Privacidad",`<p>Zapatos no recoge ningún dato. No hay cuentas, ni analítica, ni publicidad, ni envío de información a nadie.</p>
   <p>Lo que apuntas (zapatos, sitios y fotos) se guarda <b>solo en este móvil</b>, en el almacenamiento del navegador. Las fotos no salen del móvil. Si borras los datos del navegador o desinstalas la app, se pierden: usa «Descargar copia» en Ajustes para conservarlos.</p>
@@ -689,7 +784,7 @@ function openPrivacy(){openSheet("Privacidad",`<p>Zapatos no recoge ningún dato
 /* ===================== EVENTOS ===================== */
 let lastType=0;
 $("#sheet").addEventListener("click",e=>{
-  if(e.target.closest("[data-close]")&&(e.target.dataset.close||e.target.closest("button[data-close]"))){closeSheet();return}
+  if(e.target.closest("[data-close]")&&(e.target.dataset.close||e.target.closest("button[data-close]"))){cierraHoja();return}
   if(e.target.closest("#inst-now"))installNow();
   const c=e.target.closest("#inst-copy");if(c){const u=location.origin+location.pathname;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{c.textContent="✓ Enlace copiado"}).catch(()=>{c.textContent=u})}
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -731,7 +826,7 @@ $("#sheet").addEventListener("click",e=>{
   }
   switch(b.id){
     case "ed-foto":$("#ed-file").click();break;
-    case "ed-nofoto":ED.foto="";ED.quitar=true;edRefrescaFoto();break;
+    case "ed-nofoto":ED.prep=null;$("#ed-msg").textContent="";ED.foto="";ED.quitar=true;edRefrescaFoto();break;
     case "ed-save":guardarPar();break;
   }
 });
@@ -743,8 +838,10 @@ $("#sheet").addEventListener("input",e=>{
 $("#sheet").addEventListener("change",async e=>{
   if(CATK&&e.target.dataset&&e.target.dataset.cid){renombraCat(CATK,e.target.dataset.cid,e.target.value);return}
   if(e.target.id==="ed-file"&&ED){const f=e.target.files[0];e.target.value="";if(!f)return;
-    const msg=$("#ed-msg");msg.textContent="Preparando la foto…";
-    try{ED.foto=await prepararFoto(f);ED.quitar=false;edRefrescaFoto();msg.textContent="✓ Foto lista"}catch(err){msg.textContent="No se ha podido leer esa foto. Prueba con otra."}}
+    const msg=$("#ed-msg"),ed=ED;msg.textContent="Preparando la foto…";
+    const p=prepararFoto(f).then(x=>{if(ed.prep!==p)return ed.prep||true;ed.prep=null;ed.foto=x;ed.quitar=false;if(ED===ed){edRefrescaFoto();msg.textContent="✓ Foto lista"}return true},
+      ()=>{if(ed.prep!==p)return ed.prep||true;ed.prep=null;if(ED===ed)msg.textContent="No se ha podido leer esa foto. Prueba con otra o guarda sin ella.";return false});
+    ed.prep=p}
 });
 $("#sheet").addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.tagName==="INPUT"){
@@ -758,7 +855,7 @@ $("#sheet").addEventListener("keydown",e=>{
   }
 });
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"&&!$("#sheet").hidden){closeSheet();return}
+  if(e.key==="Escape"&&!$("#sheet").hidden){cierraHoja();return}
   if(e.key==="Tab"&&!$("#sheet").hidden){const f=[...$("#sheet").querySelectorAll("button,a,input,select,textarea,summary")].filter(x=>!x.disabled&&!x.hidden&&x.type!=="file"&&x.offsetParent!==null);if(!f.length)return;
     if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}
 });
@@ -800,10 +897,14 @@ document.addEventListener("click",e=>{
     case "add-par":editarPar(null);break;
     case "add-sitio":abrirSitios();break;
     case "exp":case "exp-w":hacerCopia();break;
+    case "dan-baja":{let t="";try{t=localStorage.getItem(KEY+".danado")||""}catch(e){}download(`zapatos-datos-apartados-${hoy()}.txt`,t,"text/plain");break}
+    case "dan-x":if(confirm("¿Borrar los datos ilegibles apartados y no avisar más?")){DANADO=false;try{localStorage.removeItem(KEY+".danado")}catch(e){}render()}break;
+    case "hue-rec":recuperaFotos();break;
+    case "hue-x":if(confirm(`¿Borrar ${HUERF.length===1?"esa foto":"esas "+HUERF.length+" fotos"}? No se puede deshacer.`)){HUERF.forEach(id=>DB.quitar(id));HUERF=[];render();toast("Fotos borradas")}break;
     case "bk-later":PREF.snooze=Date.now()+7*864e5;savePref();render();break;
     case "imp":$("#impFile").click();break;
     case "privacy":openPrivacy();break;
-    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=normalize({});UIS={};saveUIS();ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*",fb:"*",uso:"",todos:false,estOff:false};render(true);toast("Datos borrados")}break;
+    case "wipe":if(confirm("¿Borrar todos los zapatos, sitios y fotos de este móvil? No se puede deshacer.")){DB.vaciar();Object.keys(FOTOS).forEach(k=>delete FOTOS[k]);S=normalize({});UIS={};saveUIS();HUERF=[];DANADO=false;try{localStorage.removeItem(KEY+".danado");localStorage.removeItem(KEY+".papelera")}catch(e){}ui={tab:"zapatos",q:"",fp:"*",fk:"*",fw:"*",ft:"*",fu:"*",fb:"*",uso:"",todos:false,estOff:false};render(true);toast("Datos borrados")}break;
     case "set-install":case "ib-how":openInstall();break;
     case "ib-x":store.set("zapatos-install-hide",1);render();break;
     case "set-nov":verNovedades(null);break;
@@ -894,10 +995,10 @@ if(/[?&]instalar\b/.test(location.search)&&!isStandalone()){history.replaceState
   if(u){ui.tab="hoy";ui.uso=u[1]}
   if(m||u)history.replaceState(null,"",location.pathname)})();
 render();
-DB.abrir().then(DB.todas.bind(DB)).then(m=>{
-  // Solo se cargan las fotos de pares que existen; el resto se borra
-  const ids=new Set(S.shoes.map(s=>s.id));
-  Object.keys(m).forEach(k=>{if(ids.has(k))FOTOS[k]=m[k];else DB.quitar(k)});
+const listas=DB.abrir().then(DB.todas.bind(DB)).then(m=>{
+  // Se cargan las fotos de los pares que existen y se borran las de pares quitados a propósito; las demás se ofrecen
+  const ids=new Set(S.shoes.map(s=>s.id)),tirar=new Set(pap());
+  Object.keys(m).forEach(k=>{if(ids.has(k)){FOTOS[k]=m[k];dePapelera(k)}else if(tirar.has(k))DB.quitar(k).then(ok=>ok&&dePapelera(k));else HUERF.push(k)});fotosListas=true;
   if($("#sheet").hidden)render();
   if(ui.irNuevo){ui.irNuevo=false;editarPar(null)}
 });
@@ -914,7 +1015,7 @@ const EN_WEB=/\.github\.io$/.test(location.hostname)||location.hostname==="local
 let actPendiente=false;
 // Nunca se recarga con una ventana abierta, con el cursor en un campo o mientras se escribe
 function seguroRecargar(){
-  if(!$("#sheet").hidden)return false;
+  if(!$("#sheet").hidden||ocupado)return false;
   const a=document.activeElement;if(a&&/^(TEXTAREA|INPUT)$/.test(a.tagName))return false;
   if(Date.now()-lastType<8000)return false;
   return true;
@@ -936,7 +1037,7 @@ async function buscarVersion(force){
 }
 setInterval(()=>{if(actPendiente&&seguroRecargar()){actPendiente=false;actualizar()}},3000);
 document.addEventListener("focusout",()=>setTimeout(()=>{if(actPendiente&&seguroRecargar()){actPendiente=false;actualizar()}},300));
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")buscarVersion();else save()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){sincroniza();buscarVersion()}else save()});
 setInterval(buscarVersion,90*1000);
 buscarVersion();
 addEventListener("focus",()=>buscarVersion());

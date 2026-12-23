@@ -1,8 +1,15 @@
 /* Zapatos · textos y datos fijos. © 2026 Carlos Moreno Otto. Todos los derechos reservados. */
 "use strict";
-const VERSION = "1.17.1";
+const VERSION = "1.18";
 // La más nueva arriba; frases cortas con un emoji delante.
 const NOVEDADES = [
+  ["1.18", [
+    "📦 Restaurar una copia es más seguro: si cancelas no cambia nada, una copia vacía se rechaza y puedes tocar «Deshacer».",
+    "🖼️ Tus fotos, a salvo: «Guardar» espera a que la foto esté lista, no se crean pares repetidos y, si algo falla, las fotos no se borran.",
+    "✍️ Si cierras un par sin guardar lo que has escrito, la app te pregunta antes.",
+    "↩️ «Deshacer» deshace solo lo último, sin tocar lo que hayas hecho después.",
+    "🩹 Con la app abierta en dos ventanas ya no se pierde nada, la copia avisa si le falta alguna foto y «Quitar foto» solo sale cuando la hay."
+  ]],
   ["1.17.1", [
     "🩹 Arreglada la letra de los títulos y de algunos botones (etiquetas y botones pequeños): ya sale con su tamaño y en negrita, y crece con «Tamaño de la letra».",
     "👆 Los botones de cuadrícula y lista miden ya 44 puntos de alto, más fáciles de tocar."
